@@ -1,0 +1,177 @@
+{
+ "Virtual Choir": {
+  "description": "A group of virtual backup singers, a little loose like real people. Lead snapped tight, harmonies up front and bright, light room.",
+  "sections": {
+   "lead": {
+    "mode": "snap",
+    "retune_ms": 10,
+    "keep_vibrato": 0,
+    "tune_amount": 1
+   },
+   "harmony": {
+    "gain_db": -1,
+    "brightness_db_oct": 3.25,
+    "doubles": 1
+   },
+   "reverb": {
+    "enabled": true,
+    "mix": 0.15
+   },
+   "master": {}
+  }
+ },
+ "Cathedral": {
+  "description": "Singing in a big cathedral. Hard harmonizer (no glide, no vibrato copy, short notes), very bright, a 2.4 s hall.",
+  "sections": {
+   "lead": {
+    "mode": "snap",
+    "retune_ms": 10,
+    "keep_vibrato": 0,
+    "tune_amount": 1
+   },
+   "harmony": {
+    "glide_ms": 0,
+    "keep_vibrato": 0,
+    "detune_cents": 0,
+    "timing_spread_ms": 0,
+    "doubles": 1,
+    "consonants": 0.15,
+    "attack_ms": 10,
+    "release_ms": 80,
+    "breathiness": 0.8,
+    "gain_db": -4,
+    "brightness_db_oct": 5
+   },
+   "reverb": {
+    "enabled": true,
+    "mix": 0.3,
+    "decay_s": 2.4
+   },
+   "master": {
+    "enabled": false
+   }
+  }
+ },
+ "Studio Stack": {
+  "description": "Polished, layered studio harmonies: every voice dead on pitch and in time, airy and breathy up top, soft starts, clean (low sibilance, de-essed, breaths not pitched), fades only at phrase ends, a small room that blooms in the gaps.",
+  "sections": {
+   "lead": {
+    "mode": "snap",
+    "retune_ms": 8,
+    "keep_vibrato": 0,
+    "tune_amount": 1,
+    "buzz_cutoff_hz": 3000,
+    "pitch_life_cents": 2,
+    "quiet_filter_db": -30
+   },
+   "harmony": {
+    "gain_db": -1.5,
+    "glide_ms": 0,
+    "keep_vibrato": 0,
+    "attack_ms": 35,
+    "release_ms": 600,
+    "choke_tails": true,
+    "consonants": 0.3,
+    "breathiness": 1.0,
+    "buzz_cutoff_hz": 3000,
+    "pitch_life_cents": 2,
+    "quiet_filter_db": -30,
+    "doubles": 1,
+    "detune_cents": 0,
+    "timing_spread_ms": 0,
+    "brightness_db_oct": 2.25
+   },
+   "reverb": {
+    "enabled": true,
+    "mix": 0.1,
+    "decay_s": 1.4,
+    "predelay_ms": 30,
+    "harmony_send": 0.8,
+    "lead_send": 0.3,
+    "tone": 0.5,
+    "duck": 0.8
+   },
+   "master": {
+    "enabled": true,
+    "low_cut_hz": 130,
+    "warmth_db": 2.5,
+    "mud_db": -3,
+    "presence_db": -4,
+    "air_db": 2.5,
+    "deess": 0.6,
+    "compress": 0.7,
+    "gate_db": -45
+   }
+  },
+  "tracks": {
+   "set": {
+    "vibrato_depth_cents": 0,
+    "drift_cents": 0,
+    "detune_offset_cents": 0,
+    "timing_offset_ms": 0
+   },
+   "drop": [
+    "breathiness",
+    "doubles"
+   ]
+  }
+ },
+ "Vocoder": {
+  "description": "Classic robotic vocoder sound, set apart from Studio Stack: dry, narrower, short punchy notes, mid-range bite, buzz kept but softened above 5 kHz, breaths not pitched.",
+  "sections": {
+   "lead": {
+    "mode": "snap",
+    "retune_ms": 1,
+    "keep_vibrato": 0,
+    "tune_amount": 1,
+    "breathiness": 0.5,
+    "buzz_cutoff_hz": 5000,
+    "quiet_filter_db": -30
+   },
+   "harmony": {
+    "gain_db": 0,
+    "glide_ms": 0,
+    "keep_vibrato": 0,
+    "attack_ms": 5,
+    "release_ms": 50,
+    "choke_tails": true,
+    "consonants": 0.1,
+    "breathiness": 0.4,
+    "buzz_cutoff_hz": 5000,
+    "quiet_filter_db": -30,
+    "detune_cents": 0,
+    "timing_spread_ms": 0,
+    "doubles": 1
+   },
+   "reverb": {
+    "enabled": false
+   },
+   "master": {
+    "enabled": true,
+    "low_cut_hz": 150,
+    "mud_db": -3,
+    "presence_db": 2,
+    "air_db": -2,
+    "compress": 0.8,
+    "deess": 0.3,
+    "gate_db": -45
+   }
+  },
+  "tracks": {
+   "set": {
+    "vibrato_depth_cents": 0,
+    "drift_cents": 0,
+    "timing_offset_ms": 0,
+    "detune_offset_cents": 0
+   },
+   "scale": {
+    "pan": 0.5
+   },
+   "drop": [
+    "breathiness",
+    "doubles",
+    "brightness_db_oct"
+   ]
+  }
+ }
+}

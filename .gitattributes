@@ -1,0 +1,3 @@
+# keep Windows line endings on the batch files, whatever the clone settings
+*.bat text eol=crlf
+*.ico binary

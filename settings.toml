@@ -1,0 +1,103 @@
+# Settings for harmonize.py
+# Edit, save, re-run. The vocal analysis is cached, so re-renders are quick.
+# Any setting you delete falls back to its built-in default.
+
+[analysis]
+frame_period_ms = 5.0      # analysis resolution. 5 is good; smaller = slower
+f0_floor_hz     = 70.0     # lowest note you sing (70 Hz ≈ C#2)
+f0_ceil_hz      = 1000.0   # highest note you sing (1000 Hz ≈ B5)
+
+[midi]
+offset_seconds   = 0.0     # shift all MIDI notes later (+) or earlier (-) to line up with the vocal
+transpose        = 0       # semitones applied to every MIDI note
+harmony_channels = "all"   # "all", or a list like [1, 2]
+lead_channel     = 0       # 0 = none. If set (1-16), notes on this channel steer the lead
+                           # (lead.mode = "midi") and are NOT rendered as harmonies.
+                           # New projects in the app use 1 (Track 1, labeled Lead).
+
+[lead]
+# What happens to your original voice:
+#   "dry"  = your untouched recording
+#   "snap" = retuned to the nearest note currently sounding in the chords
+#   "midi" = retuned to exactly the notes on midi.lead_channel (Melodyne-style);
+#            where that channel has no note, it snaps like "snap"
+#   "off"  = harmonies only
+mode         = "dry"
+gain_db      = 0.0
+pan          = 0.0         # -1 left ... +1 right
+# The settings below only apply to "snap" and "midi":
+tune_amount  = 1.0         # 0 = no correction, 1 = fully on the note
+retune_ms    = 60.0        # how fast it snaps. ~10 = hard robotic, 100+ = gentle
+keep_vibrato = 1.0         # 0 = flat robotic pitch, 1 = keep your natural wobble
+breathiness  = 1.0         # 1 = natural; <1 = buzzier; 0 = pure buzz
+formant_shift_semitones = 0.0
+
+[harmony]
+# The voices generated from your MIDI notes. These are the defaults for every
+# channel; override them per channel below.
+gain_db              = -6.0   # harmony level relative to the lead
+velocity_sensitivity = 1.0    # 0 = ignore note velocity, 1 = velocity sets volume
+attack_ms            = 30.0   # fade-in at note start
+release_ms           = 120.0  # fade-out after note end
+glide_ms             = 40.0   # each voice slides from your sung pitch into its note (0 = instant)
+keep_vibrato         = 0.5    # how much of your pitch wobble the harmonies copy (0 = dead steady)
+vibrato_window_ms    = 200.0  # what counts as "wobble" vs. melody (smoothing window)
+consonants           = 0.3    # level of s/t/k/breath noise in the harmony voices (0-1).
+                              # Your lead already carries the consonants, so keep this low.
+breathiness          = 1.0    # 1 = natural; 0.3 = more synthetic/vocoder buzz; 0 = pure buzz
+formant_shift_semitones = 0.0 # vowel "size": negative = bigger/darker, positive = smaller/brighter
+formant_follow       = 0.0    # 0 = keep your real vowels (natural); 1 = chipmunk/giant when far from your pitch
+doubles              = 1      # voices per note (2-4 = thicker, choir-like)
+detune_cents         = 6.0    # random detune per voice (0 = perfectly in tune)
+timing_spread_ms     = 10.0   # random timing offset per voice (0 = perfectly tight)
+stereo_width         = 0.7    # 0 = mono, 1 = full spread
+pan_mode             = "pitch" # "pitch" (each track keeps one place: lowest part left, highest right), "alternate", "center",
+                               # "left", "right", or a number from -1 to 1 for a fixed position
+
+# Voice character: usually set per channel (below) so each harmony track sounds
+# like a different singer, the way detuned oscillators make a synth sound rich.
+# pan                = 0.3     # fixed position -1 (left) .. 1 (right); overrides pan_mode
+detune_offset_cents  = 0.0     # constant sharp (+) / flat (-) for this voice
+timing_offset_ms     = 0.0     # constant late (+) / early (-) for this voice
+vibrato_depth_cents  = 0.0     # this voice's own vibrato (separate from keep_vibrato)
+vibrato_rate_hz      = 5.5
+vibrato_delay_ms     = 250.0   # vibrato fades in after this long into each note
+drift_cents          = 0.0     # slow random pitch wander, like an analog oscillator
+brightness_db_oct    = 0.0     # tone: + brighter, - darker (tilt around 1 kHz)
+# With doubles > 1, the stacked voices spread evenly across +/- detune_cents.
+
+# Per-channel overrides. Put e.g. the bass note on channel 2 in your piano roll:
+# [channel.2]
+# gain_db = -9.0
+# formant_shift_semitones = -2.0
+# pan = -0.5
+# detune_offset_cents = -7
+# timing_offset_ms = 15
+# vibrato_depth_cents = 15
+# vibrato_rate_hz = 4.8
+#
+# [channel.3]
+# breathiness = 0.2
+# doubles = 3
+
+[output]
+bit_depth       = 24       # 16, 24 or 32 (float)
+stems           = true     # also write lead / harmony stems to a folder next to the output
+peak_ceiling_db = -1.0     # if the mix goes over this, everything is turned down to fit
+seed            = 1        # change this for a different random detune/timing spread
+
+# Mix bus on the finished mix (off unless enabled). Example values:
+# [master]
+# enabled = true
+# low_cut_hz = 140     # 0 = off
+# warmth_db = 3        # around 250 Hz
+# mud_db = -4          # around 500 Hz
+# presence_db = -6     # around 3 kHz
+# air_db = 2.5         # shelf above 9 kHz
+# deess = 0.6          # tame stacked "s" sounds (0 = off)
+# compress = 0.9       # 0 = natural, 1 = very even
+# gate_db = -40        # silence below peak minus 40 dB (0 = off)
+
+# Anti-buzz controls (in [harmony], [lead] or a [channel.N] table; 0 = off):
+# buzz_cutoff_hz = 3000    # overtones above this turn to breath instead of buzz
+# pitch_life_cents = 3     # tiny fast random wobble so steady notes sound sung

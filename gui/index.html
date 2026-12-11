@@ -1,0 +1,2391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vocal Harmonizer</title>
+<link rel="icon" href="/icon.ico">
+<style>
+  :root {
+    --bg: #101216; --panel: #16191f; --raised: #1e222a; --raised2: #262b35; --line: #2a2f3a; --line2: #3a4150;
+    --text: #e4e7ec; --dim: #8b93a3; --faint: #5d6474; --accent: #8fb0ff; --accent-ink: #0c1424;
+    --accent-tint: rgba(143, 176, 255, .14); --rec: #ff6161; --radius: 7px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; }
+  body { display: grid; grid-template-rows: auto 1fr auto; user-select: none; }   /* Ctrl+A / dragging never highlights the page */
+  input, textarea, #status { user-select: text; }
+
+  /* ---- header ---- */
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px;
+    background: var(--panel); border-bottom: 1px solid var(--line); }
+  .brand { font-weight: 650; letter-spacing: .01em; display: flex; align-items: center; gap: 7px; margin-right: 2px; }
+  .brand svg { display: block; }
+  .grp { display: flex; gap: 6px; align-items: center; }
+  .sep { width: 1px; height: 22px; background: var(--line); }
+  .spacer { flex: 1; }
+  .unit { color: var(--dim); font-size: 12px; }
+  #projSel { max-width: 170px; } #chordSel { width: 92px; } #snap { width: 78px; }
+  label.pill { padding: 4px 9px; }
+
+  button, select, input[type=number], input[type=text] {
+    background: var(--raised); color: var(--text); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 5px 10px; font: inherit; outline: none; }
+  select { padding-right: 6px; }
+  button { cursor: pointer; transition: background .12s, border-color .12s; white-space: nowrap; }
+  button:hover, select:hover { border-color: var(--line2); background: var(--raised2); }
+  button:focus-visible, select:focus-visible, input:focus-visible { border-color: var(--accent); }
+  button.on { background: var(--accent-tint); border-color: var(--accent); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 650; padding: 5px 16px; }
+  button.primary:hover { filter: brightness(1.08); background: var(--accent); }
+  button.primary:disabled { opacity: .55; cursor: wait; }
+  button.icon { padding: 5px 9px; }
+  #recBtn { color: var(--rec); }
+  #recBtn.armed { background: var(--rec); color: #fff; border-color: var(--rec); }
+  input[type=number] { width: 58px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .full { width: 100%; }
+
+  /* pill toggles (checkbox inside a label) */
+  label.pill { display: inline-flex; align-items: center; padding: 4px 11px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--dim); cursor: pointer; user-select: none; font-size: 12.5px; }
+  label.pill input { display: none; }
+  label.pill:hover { border-color: var(--line2); }
+  label.pill:has(input:checked) { background: var(--accent-tint); border-color: var(--accent); color: var(--text); }
+  label.chk { display: flex; gap: 6px; align-items: center; color: var(--dim); cursor: pointer; margin: 4px 0; }
+  label.chk input { accent-color: var(--accent); margin: 0; }
+
+  #meter { width: 46px; height: 6px; background: #000; border-radius: 3px; overflow: hidden; }
+  #meter > div { height: 100%; width: 0; background: linear-gradient(90deg, #4caf50, #ffeb3b 75%, #f44336); }
+  #activeTrack { font-weight: 600; padding: 4px 10px; border-radius: var(--radius); background: var(--raised); border: 1px solid var(--line); }
+
+  /* ⋯ menu */
+  details.menu { position: relative; }
+  details.menu > summary { list-style: none; cursor: pointer; padding: 5px 10px; border: 1px solid var(--line);
+    border-radius: var(--radius); background: var(--raised); }
+  details.menu > summary::-webkit-details-marker { display: none; }
+  details.menu[open] > summary { border-color: var(--accent); }
+  details.menu .pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; min-width: 190px; display: grid; gap: 2px;
+    padding: 6px; background: var(--raised); border: 1px solid var(--line2); border-radius: 9px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  details.menu .pop button { text-align: left; border-color: transparent; background: transparent; }
+  details.menu .pop button:hover { background: var(--raised2); }
+  details.menu .pop.left { left: 0; right: auto; }
+  details.menu .pop hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
+  #empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  #empty[hidden] { display: none; }
+  #empty .card { pointer-events: auto; background: var(--raised); border: 1px solid var(--line2); border-radius: 10px;
+    padding: 22px 26px; max-width: 430px; text-align: center; line-height: 1.5; box-shadow: 0 8px 30px #0008; }
+  #empty h2 { font-size: 17px; margin: 0 0 8px; }
+  #empty p { color: var(--dim); margin: 0 0 14px; font-size: 13px; }
+  #empty .btns { justify-content: center; }
+  #about { background: var(--raised); color: inherit; border: 1px solid var(--line2); border-radius: 10px; padding: 22px 26px;
+    max-width: 460px; line-height: 1.55; box-shadow: 0 8px 30px #000a; }
+  #about::backdrop { background: #0008; }
+  #about h2 { font-size: 17px; margin: 0 0 10px; }
+  #about p { margin: 0 0 10px; font-size: 13px; color: var(--dim); }
+  #about b { color: inherit; }
+  #about a { color: var(--accent); }
+
+  /* ---- main ---- */
+  main { display: grid; grid-template-columns: 1fr 320px; min-height: 0; }
+  #rollwrap { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  #roll { position: absolute; left: 0; top: 0; display: block; cursor: crosshair; }
+  #rollwrap { --sbh: 12px; }
+  #hscroll { position: absolute; left: 54px; right: 0; bottom: 0; height: var(--sbh); background: #14161b;
+    border-top: 1px solid var(--line); box-sizing: border-box; touch-action: none; }
+  #hthumb { position: absolute; top: 2px; bottom: 2px; min-width: 24px; border-radius: 4px; background: #3a4152; cursor: grab; }
+  #hthumb:hover, #hthumb.drag { background: #55607a; }
+  #hthumb.drag { cursor: grabbing; }
+  aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; }
+
+  /* collapsible sidebar sections */
+  details.sec { border-bottom: 1px solid var(--line); }
+  details.sec > summary { list-style: none; cursor: pointer; user-select: none; display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px; font-size: 11px; font-weight: 650; color: var(--dim); text-transform: uppercase; letter-spacing: .07em; }
+  details.sec > summary::-webkit-details-marker { display: none; }
+  details.sec > summary::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; margin-right: 2px; }
+  details.sec[open] > summary::before { transform: rotate(45deg); }
+  details.sec > summary:hover { color: var(--text); }
+  details.sec > summary .badge { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--faint); }
+  .body { padding: 2px 14px 14px; }
+  .sub { margin: 12px 0 4px; font-size: 11px; color: var(--dim); font-weight: 600; }
+
+  .row { display: grid; grid-template-columns: 112px 1fr 40px 14px; gap: 6px; align-items: center; margin: 4px 0; }
+  .row label { color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row.ovr label { color: var(--accent); }
+  .row .val { font-variant-numeric: tabular-nums; font-size: 11px; text-align: right; color: var(--dim); }
+  .row .clr { cursor: pointer; color: var(--dim); font-size: 12px; visibility: hidden; }
+  .row.ovr .clr, .row.chg .clr { visibility: visible; }
+  .row .val:not(:empty) { cursor: text; border-radius: 3px; }
+  .row .val:not(:empty):hover { background: #ffffff14; color: var(--fg, #ddd); }
+  .row input.valedit { width: 100%; box-sizing: border-box; font: inherit; font-size: 11px; padding: 1px 2px; text-align: right; }
+  .row select { width: 100%; padding: 3px 5px; }
+  .row2 { display: grid; grid-template-columns: 70px 1fr; gap: 6px; align-items: center; margin: 4px 0; }
+  .row2 label { color: var(--dim); font-size: 12px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .hint { color: var(--dim); font-size: 11.5px; }
+  .hint + .hint { margin-top: 4px; }
+  .links a { color: var(--accent); display: inline-block; margin: 2px 12px 2px 0; text-decoration: none; }
+  .links a:hover { text-decoration: underline; }
+
+  /* tracks */
+  .trk { display: grid; grid-template-columns: 8px 1fr 26px 22px 22px 22px; gap: 5px; align-items: center;
+    padding: 3px 5px; border-radius: var(--radius); border: 1px solid transparent; cursor: pointer; }
+  .trk:hover { background: var(--raised); }
+  .trk.active { background: var(--raised2); border-color: var(--line2); }
+  .trk .sw { width: 8px; height: 18px; border-radius: 3px; }
+  .trk.lead .sw { outline: 1.5px dashed #fff; outline-offset: 1px; }
+  .trk input[type=text] { padding: 2px 6px; width: 100%; font-size: 12.5px; background: transparent; border-color: transparent; }
+  .trk.active input[type=text], .trk input[type=text]:focus { border-color: var(--line); background: var(--raised); }
+  .trk .cnt { color: var(--faint); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
+  .trk button { padding: 1px 0; font-size: 11px; width: 22px; color: var(--dim); border-radius: 5px; }
+  .trk button.on.m { background: #5a2a2a; border-color: #d66; color: #fff; }
+  .trk button.on.s { background: #5a5220; border-color: #dc4; color: #fff; }
+  .trk button.on.h { background: #2a2a2a; color: #666; }
+  .trk.muted input[type=text] { color: var(--dim); text-decoration: line-through; }
+
+  kbd { background: var(--raised); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font: 11px/1.6 inherit; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 11.5px; color: var(--dim); align-items: center; }
+  .keys kbd { justify-self: start; }
+
+  footer { padding: 5px 14px; background: var(--panel); border-top: 1px solid var(--line);
+    color: var(--dim); font-size: 12px; display: flex; justify-content: space-between; gap: 10px; }
+  #status.err { color: var(--rec); }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 5px; border: 2px solid var(--panel); }
+  ::-webkit-scrollbar-track { background: transparent; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand" title="Vocal Harmonizer">
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+      <rect x="1" y="7" width="2.4" height="4" rx="1.2" fill="#6fb7ff"/><rect x="5" y="4" width="2.4" height="10" rx="1.2" fill="#8fb0ff"/>
+      <rect x="9" y="1.5" width="2.4" height="15" rx="1.2" fill="#b39ddb"/><rect x="13" y="5" width="2.4" height="8" rx="1.2" fill="#f377a8"/>
+    </svg>Vocal Harmonizer
+  </div>
+  <div class="grp">
+    <select id="projSel" title="Project"></select><button id="newProj" class="icon" title="New project">＋</button>
+    <details class="menu" id="projMenu">
+      <summary title="Rename, copy or delete this project">✎</summary>
+      <div class="pop left">
+        <button id="renameProj">Rename…</button>
+        <button id="copyProj" title="A new project with the same vocal, notes and settings (old takes aren't copied)">Make a copy…</button>
+        <button id="openFolder" title="Show this project's files (vocal, renders, stems) in File Explorer">Open project folder</button>
+        <hr>
+        <button id="deleteProj" title="Moves it to projects\.deleted, so it can be brought back">Delete…</button>
+      </div>
+    </details>
+  </div>
+
+  <div class="sep"></div>
+
+  <div class="grp">
+    <button id="homeBtn" class="icon" title="Back to start (Home)">⏮</button>
+    <button id="playBtn" title="Play / stop (Space)">▶ Play</button>
+    <button id="renderBtn" class="primary" title="Render the harmonies, then hear them with Play">Render</button>
+    <button id="recBtn" title="Record (punch in at the playhead; see Recording in the sidebar)">● Rec</button>
+    <div id="meter" title="Input level"><div></div></div>
+  </div>
+
+  <div class="grp" title="What Play lets you hear">
+    <label class="pill" title="Play your recording"><input type="checkbox" id="hearVocal" checked>Vocal</label>
+    <label class="pill" title="Play the notes as simple tones, to check them before rendering"><input type="checkbox" id="hearChords" checked>Chords</label>
+    <label class="pill" title="Play the last render (lead and harmonies). Turns on by itself after Render."><input type="checkbox" id="hearRender">Mix</label>
+  </div>
+
+  <div class="sep"></div>
+
+  <div class="grp">
+    <input type="number" id="bpm" min="30" max="300" step="1" title="Tempo (BPM)"><span class="unit">bpm</span>
+    <select id="snap" title="Grid snap">
+      <option value="4">1 bar</option><option value="2">1/2</option><option value="1">1/4</option>
+      <option value="0.5">1/8</option><option value="0.25">1/16</option><option value="0.125">1/32</option>
+      <option value="0">Grid off</option>
+    </select>
+    <label class="pill" title="Note edges stick to where you start, stop and change notes in the recording (hold Alt to place freely)"><input type="checkbox" id="snapVocal" checked>Snap to vocal</label>
+  </div>
+
+  <div class="grp">
+    <span id="activeTrack" title="The track you're drawing on: change it in Tracks or with keys 1–8"></span>
+    <select id="chordSel" title="What a click places (root = where you click)">
+      <option value="0">Note</option>
+      <option value="0,4,7">Major</option>
+      <option value="0,3,7">Minor</option>
+      <option value="0,4,7,11">Maj7</option>
+      <option value="0,3,7,10">Min7</option>
+      <option value="0,4,7,10">Dom7</option>
+      <option value="0,2,7">Sus2</option>
+      <option value="0,5,7">Sus4</option>
+      <option value="0,7">Power (5th)</option>
+      <option value="0,7,12">Root-5th-8ve</option>
+      <option value="0,4,7,14">Add9</option>
+      <option value="0,3,6">Dim</option>
+    </select>
+  </div>
+
+  <div class="spacer"></div>
+
+  <div class="grp">
+    <details class="menu">
+      <summary title="Import / export">⋯</summary>
+      <div class="pop">
+        <button id="importWav" title="Load an existing vocal recording">Import audio…</button>
+        <button id="importMid" title="Load notes from a .mid file (replaces current notes)">Import MIDI…</button>
+        <button id="exportMid" title="Save the notes as a .mid file">Export MIDI</button>
+        <hr>
+        <button id="exportWav" title="Download the last render as a WAV file named after the project">Download the mix (WAV)</button>
+        <hr>
+        <button id="shortcutBtn" title="Put a Vocal Harmonizer icon on your desktop that opens the app">Add desktop shortcut</button>
+        <button id="aboutBtn">About Vocal Harmonizer</button>
+      </div>
+    </details>
+  </div>
+  <input type="file" id="wavFile" accept="audio/*" hidden>
+  <input type="file" id="midFile" accept=".mid,.midi" hidden>
+</header>
+
+<main>
+  <div id="rollwrap"><canvas id="roll"></canvas>
+    <dialog id="about">
+      <h2>Vocal Harmonizer</h2>
+      <p>Turn a take of your voice into a stack of harmonies.<br>
+      Every note you draw is the voice duplicated to those pitches.</p>
+      <p>Made by <b>Alex Lyman</b> (<a href="https://github.com/AlexMLyman" target="_blank" rel="noopener">github.com/AlexMLyman</a>)
+      with help from Claude, an AI model by Anthropic. Free and open source under the MIT license.</p>
+      <p>This project is made possible by the <a href="https://github.com/mmorise/World" target="_blank" rel="noopener"><b>WORLD vocoder</b></a>
+      by Masanori Morise, which splits a voice into its pitch, vowel shape and breath so it can be sung again at another pitch.<br>
+      The vocoder is used through <a href="https://github.com/JeremyCCHsu/Python-Wrapper-for-World-Vocoder" target="_blank" rel="noopener"><b>pyworld</b></a>, its Python wrapper.<br>
+      Also built with numpy, SciPy, soundfile and mido.<br>
+      Thank you to all the engineers that made this possible.</p>
+      <div class="btns" style="justify-content:flex-end"><button id="aboutClose" class="primary">Close</button></div>
+    </dialog>
+    <div id="empty" hidden><div class="card">
+      <h2>Start with your voice</h2>
+      <p>Sing the melody once. Every note you draw afterwards becomes your own voice singing that pitch.
+      Use headphones when recording, so the guide tones don't get into the mic.</p>
+      <div class="btns"><button id="emptyRec" class="primary">● Record</button><button id="emptyImport">Import a recording…</button></div>
+    </div></div><div id="hscroll" title="Drag to scroll the timeline"><div id="hthumb"></div></div></div>
+  <aside>
+    <details class="sec" data-sec="tracks" open>
+      <summary>Tracks</summary>
+      <div class="body">
+        <div id="tracks"></div>
+        <div class="row2" style="margin:8px 0 6px" title="What the lead vocal (your own voice) does in the render. Following a track tunes your voice to that track's notes, and that track isn't sung as a harmony.">
+          <label>Lead vocal</label><select id="leadSel" style="width:100%;min-width:0"></select></div>
+        <label class="chk" title="Only the track you're drawing on can be clicked; the others show faintly for reference">
+          <input type="checkbox" id="lockOthers" checked>Edit one track at a time</label>
+        <div class="btns">
+          <button id="dupTrack" title="Copy the track you're editing (notes, voice settings, mute/solo) into the first empty track">⧉ Copy to new track</button>
+          <button id="clearTrack" title="Delete every note on the track you're editing. Its name and voice settings stay. Ctrl+Z to undo.">✕ Clear notes</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="sec" data-sec="selection" open>
+      <summary>Selection</summary>
+      <div class="body">
+        <div id="selInfo" class="hint">Nothing selected</div>
+        <div class="row" id="velRow" style="display:none">
+          <label>Velocity</label><input type="range" id="velSlider" min="1" max="127"><span class="val" id="velVal"></span><span></span>
+        </div>
+        <div class="row" id="gainRow" style="display:none" title="Per-note level in dB, on top of the track's level and velocity. On lead-guide notes it raises/lowers your lead for that stretch. Keys: + / −. Double-click to reset.">
+          <label>Note level (dB)</label><input type="range" id="gainSlider" min="-24" max="12" step="0.5"><span class="val" id="gainVal"></span><span class="clr" id="gainClr" title="Reset to 0 dB" style="visibility:visible">×</span>
+        </div>
+        <div id="selCh" style="display:none;flex-wrap:wrap;margin-top:6px" class="grp"><span class="hint">Move to track:</span></div>
+        <button id="fitBtn" style="display:none;margin-top:8px" title="Move each selected note's start/end to the nearest sung note boundary (key F)">Fit to vocal (F)</button>
+      </div>
+    </details>
+
+    <details class="sec" data-sec="sound" open>
+      <summary>Sound</summary>
+      <div class="body">
+        <select id="presetSel" class="full" title="Apply a sound preset (your current settings are saved as “(before last preset)” first)">
+          <option value="">Apply a preset…</option>
+          <optgroup label="Sounds" id="builtinPresets"></optgroup>
+          <optgroup label="Your presets" id="userPresets"></optgroup>
+          <option value="reset">Reset to defaults</option>
+        </select>
+        <div class="btns">
+          <button id="savePreset" title="Save this project's overall sound (lead, shared harmony, reverb, mix bus) as a preset for any project. Track voices stay with the project.">Save as preset…</button>
+          <button id="delPreset" title="Delete a saved preset">Delete preset…</button>
+        </div>
+        <div class="sub">Settings</div>
+        <select id="scopeSel" class="full"></select>
+        <div class="hint" id="scopeHint" style="margin:6px 0"></div>
+        <div id="settings"></div>
+        <div class="sub">Reverb</div>
+        <label class="chk" title="Send the lead and harmonies into one shared room"><input type="checkbox" id="revOn">Shared room</label>
+        <div id="revRows"></div>
+        <div class="sub">Mix bus</div>
+        <label class="chk" title="EQ, de-essing, compression and a gate on the finished mix (stems too)"><input type="checkbox" id="masterOn">EQ, compression, gate</label>
+        <div id="masterRows"></div>
+      </div>
+    </details>
+
+    <details class="sec" data-sec="voice">
+      <summary><span id="tvTitle">Track voice</span></summary>
+      <div class="body">
+        <div class="hint" style="margin-bottom:6px">This track's own character, like detuning one oscillator against another. Blue = set for this track; × resets it.</div>
+        <div id="trackVoice"></div>
+        <div class="row" style="grid-template-columns:60px 1fr 40px;margin-top:10px" title="How far apart Auto-spread pushes the voices (pan, detune, timing, vibrato, tone)">
+          <label>Spread</label><input type="range" id="spreadAmt" min="0.1" max="1" step="0.05" value="0.6"><span class="val" id="spreadVal">60%</span>
+        </div>
+        <div class="btns">
+          <button id="autoSpread" title="Give every track with notes its own complementary character: pan, detune, timing, vibrato, tone">✦ Auto-spread voices</button>
+          <button id="resetTrack" title="Clear this track's own settings">Reset track</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="sec" data-sec="auto">
+      <summary>Notes from your vocal</summary>
+      <div class="body">
+        <div class="row2"><label>Key</label><select id="keySel"><option value="auto">Auto</option></select></div>
+        <div class="row2"><label>Voice</label>
+          <select id="autoVoice">
+            <option value="0">Copy of melody</option>
+            <option value="2" selected>3rd above</option>
+            <option value="-2">3rd below</option>
+            <option value="4">5th above</option>
+            <option value="-3">5th below</option>
+            <option value="-5">6th below</option>
+            <option value="7">Octave above</option>
+            <option value="-7">Octave below</option>
+          </select></div>
+        <div class="btns">
+          <button id="autoBtn" title="Transcribe your sung notes (one per syllable / pitch change) onto the current track">Add notes</button>
+          <button id="splitBtn" title="Cut the selected notes (or all) at each consonant / syllable break (key S)">Split at consonants</button>
+        </div>
+        <div class="hint" style="margin-top:8px">Notes land on the current track. Run it again with other voices and tracks to build a stack.</div>
+      </div>
+    </details>
+
+    <details class="sec" data-sec="audio">
+      <summary>Audio editing</summary>
+      <div class="body">
+        <div id="audioInfo" class="hint">Drag across the waveform strip to select audio.</div>
+        <div class="grp" id="audioBtns" style="display:none;margin-top:8px">
+          <button id="audioSilence" title="Silence the selected audio (Delete)">Silence</button>
+          <button id="audioToPlayhead" title="Move the selection so it starts at the playhead">Move to playhead</button>
+          <button id="audioClear" class="icon" title="Clear the selection (Esc)">✕</button>
+        </div>
+        <label class="chk" style="margin-top:8px" title="Notes inside the selected audio move (or get copied) with it">
+          <input type="checkbox" id="moveNotes" checked>Move notes with audio</label>
+        <div class="hint">Remove a breath: select it, press <kbd>Delete</kbd>. Drag a selection to move it, <kbd>Ctrl</kbd>+drag to copy.</div>
+      </div>
+    </details>
+
+    <details class="sec" data-sec="rec">
+      <summary>Recording</summary>
+      <div class="body">
+        <div class="row2"><label>Mode</label>
+          <select id="recMode">
+            <option value="punch">Punch in at playhead</option>
+            <option value="replace">Replace whole vocal</option>
+          </select></div>
+        <div class="row2"><label>Lead-in</label>
+          <select id="leadIn">
+            <option value="preroll">2 s pre-roll</option>
+            <option value="count">1-bar count-in</option>
+            <option value="both">Count-in + pre-roll</option>
+            <option value="none">None</option>
+          </select></div>
+        <div class="row2"><label title="Shifts takes earlier to cancel audio-interface delay">Latency</label>
+          <span><input type="number" id="latency" placeholder="auto" style="width:72px"> <span class="unit">ms</span></span></div>
+        <label class="chk"><input type="checkbox" id="recChords" checked>Chord preview while recording</label>
+        <label class="chk"><input type="checkbox" id="recClick">Metronome click</label>
+        <div class="btns"><button id="undoTake" title="Restore the vocal as it was before the last take, import or audio edit">↶ Undo last audio change</button></div>
+        <div class="hint" style="margin-top:8px">Punch-in replaces only what you sing over, with crossfades. Use headphones. Every earlier version is kept in the project's <i>takes</i> folder.</div>
+      </div>
+    </details>
+
+    <details class="sec" data-sec="out">
+      <summary>Render files</summary>
+      <div class="body"><div id="renderLinks" class="links hint">None yet</div></div>
+    </details>
+
+    <details class="sec" data-sec="keys">
+      <summary>Shortcuts</summary>
+      <div class="body">
+        <div class="keys">
+          <kbd>Click</kbd><span>add note/chord (drag to set length)</span>
+          <kbd>Ctrl+click</kbd><span>note spanning the sung note under the cursor</span>
+          <kbd>Drag</kbd><span>move · drag right edge to resize</span>
+          <kbd>Alt+drag</kbd><span>no snapping (free timing)</span>
+          <kbd>Shift+drag</kbd><span>box select · Shift+click toggles</span>
+          <kbd>Right-click</kbd><span>delete note</span>
+          <kbd>Del</kbd><span>delete selection (or selected audio)</span>
+          <kbd>↑ ↓</kbd><span>transpose (Shift = octave)</span>
+          <kbd>← →</kbd><span>nudge by grid</span>
+          <kbd>F</kbd><span>fit selected notes to the vocal</span>
+          <kbd>S</kbd><span>split notes at consonants</span>
+          <kbd>+ / −</kbd><span>note level up / down 1 dB</span>
+          <kbd>Ctrl+C/V</kbd><span>copy / paste at playhead</span>
+          <kbd>Ctrl+D</kbd><span>duplicate after selection</span>
+          <kbd>Ctrl+Z/Y</kbd><span>undo / redo</span>
+          <kbd>1–8</kbd><span>switch track</span>
+          <kbd>Space</kbd><span>play / stop</span>
+          <kbd>Wheel</kbd><span>scroll · Shift = sideways · Ctrl = zoom</span>
+          <kbd>Top strip</kbd><span>click to move the playhead</span>
+        </div>
+      </div>
+    </details>
+  </aside>
+</main>
+
+<footer><span id="status">Loading…</span><span id="posInfo"></span></footer>
+
+<script>
+"use strict";
+// ======================================================================
+// constants & state
+// ======================================================================
+const CH_COLORS = ["#6fb7ff", "#ffb35c", "#7fd38a", "#f377a8", "#b39ddb", "#4dd0e1", "#e6ee9c", "#ff8a65"];
+const NTRACKS = 8;
+const defaultTracks = () => Array.from({ length: NTRACKS }, (_, i) => ({ name: `Track ${i + 1}`, mute: false, solo: false, hidden: false }));
+const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const KEYW = 54, LANEH = 70, MINP = 24, MAXP = 96;
+
+const S = { bpm: 90, snap: "0.5", notes: [], settings: {}, latency_ms: null, tracks: defaultTracks() };
+const trk = ch => S.tracks[(ch - 1) % NTRACKS];
+const lockOthers = () => $("lockOthers").checked;
+// can this note be clicked / selected / edited right now?
+const editable = n => !lockOthers() || n.ch === drawCh;
+const visible = n => n.ch === drawCh || !trk(n.ch).hidden;
+// should this note be heard (preview + render)? solo beats mute
+const audible = n => S.tracks.some(t => t.solo) ? trk(n.ch).solo : !trk(n.ch).mute;
+let project = null, defaults = null;
+let drawCh = 1, lastDur = null, nextId = 1;
+let sel = new Set();
+let undoStack = [], redoStack = [], clipboard = [];
+const view = { pps: 110, x0: -0.25, top: 79, rowH: 14 };
+// the view may scroll a little before 0 s, so the very start of the audio isn't jammed against the keys
+const X0MIN = () => -28 / view.pps;
+let playhead = 0;
+let vocalBuf = null, renderBuf = null, peaks = null, contour = null;
+let audioSel = null, audioBusy = false, focusArea = "notes";   // waveform-strip selection {a, b} in seconds
+
+const $ = id => document.getElementById(id);
+const canvas = $("roll"), ctx = canvas.getContext("2d");
+
+function status(msg, err = false) { const s = $("status"); s.textContent = msg; s.className = err ? "err" : ""; }
+const noteName = p => NOTE_NAMES[p % 12] + (Math.floor(p / 12) - 1);
+const isBlack = p => [1,3,6,8,10].includes(p % 12);
+const beatSec = () => 60 / S.bpm;
+const gridSec = () => parseFloat(S.snap) * beatSec();
+const snapRound = t => { const g = gridSec(); return g ? Math.round(t / g) * g : t; };
+const snapFloor = t => { const g = gridSec(); return g ? Math.floor(t / g + 1e-6) * g : t; };
+
+// ---- sung-note boundaries (from the pitch contour) -------------------
+// k: "on" = you start singing, "off" = you stop, "change" = you move to a new pitch
+let bounds = [], snapLine = null;
+function computeBoundaries() {
+  bounds = [];
+  if (!contour || !contour.f0.length) return;
+  const f = contour.f0.slice(), fp = contour.fp / 1000, n = f.length;
+  const gap = Math.round(0.04 / fp);                  // bridge tiny dropouts
+  for (let i = 0; i < n;) {
+    if (f[i] > 0) { i++; continue; }
+    let j = i; while (j < n && f[j] <= 0) j++;
+    if (i > 0 && j < n && j - i <= gap)
+      for (let k = i; k < j; k++) f[k] = f[i - 1] + (f[j] - f[i - 1]) * (k - i + 1) / (j - i + 1);
+    i = j;
+  }
+  const minRun = Math.round(0.08 / fp), win = Math.max(1, Math.round(0.15 / fp)), hold = Math.max(2, Math.round(0.05 / fp));
+  for (let i = 0; i < n;) {
+    if (f[i] <= 0) { i++; continue; }
+    let j = i; while (j < n && f[j] > 0) j++;
+    if (j - i >= minRun) {
+      bounds.push({ t: i * fp, k: "on" }, { t: j * fp, k: "off" });
+      const sm = [];                                   // smoothed pitch (averages out vibrato)
+      for (let k = i; k < j; k++) {
+        let s = 0, c = 0;
+        for (let q = Math.max(i, k - (win >> 1)); q < Math.min(j, k + (win >> 1) + 1); q++) { s += f[q]; c++; }
+        sm.push(s / c);
+      }
+      let ref = sm[0], cnt = 0, cand = -1, last = i;
+      for (let k = 0; k < sm.length; k++) {
+        if (Math.abs(sm[k] - ref) > 0.8) {
+          if (cand < 0) cand = k;
+          if (++cnt >= hold) {
+            // place the boundary at the steepest raw pitch movement near the crossing
+            let best = i + cand, bs = -1;
+            for (let q = Math.max(i + 1, i + cand - win); q < Math.min(j - 1, i + cand + win); q++) {
+              const s = Math.abs(f[q + 1] - f[q - 1]); if (s > bs) { bs = s; best = q; }
+            }
+            if ((best - last) * fp > 0.08 && (j - best) * fp > 0.08) { bounds.push({ t: best * fp, k: "change" }); last = best; }
+            ref = sm[k]; cnt = 0; cand = -1;
+          }
+        } else { cnt = 0; cand = -1; ref = ref * 0.9 + sm[k] * 0.1; }
+      }
+    }
+    i = j;
+  }
+  // syllable breaks: consonant onsets next to singing, and loudness dips while singing
+  const sungNear = (t, r) => {
+    const a = Math.max(0, Math.floor((t - r) / fp)), b = Math.min(n, Math.ceil((t + r) / fp));
+    for (let q = a; q < b; q++) if (contour.f0[q] > 0) return true;
+    return false;
+  };
+  const syl = [];
+  for (const [s, e] of contour.cons || []) if (sungNear(s, 0.25) || sungNear(e, 0.25)) syl.push(s);
+  for (const t of contour.dips || []) syl.push(t);
+  syl.sort((a, b) => a - b);
+  let lastSyl = -1;
+  for (const t of syl) { if (t - lastSyl > 0.06) bounds.push({ t, k: "syl" }); lastSyl = t; }
+  bounds.sort((a, b) => a.t - b.t);
+  detectKey();
+}
+
+// ---- key detection + auto-populate -----------------------------------
+const MAJ = [6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88];
+const MIN = [6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
+const SCALES = { maj: [0,2,4,5,7,9,11], min: [0,2,3,5,7,8,10] };
+let detectedKey = null;
+function detectKey() {
+  const hist = new Array(12).fill(0);
+  for (const m of contour.f0) if (m > 0) hist[((Math.round(m) % 12) + 12) % 12]++;
+  if (!hist.some(v => v)) { detectedKey = null; fillKeySel(); return; }
+  const corr = (prof, r) => {
+    const xs = hist, ys = prof.map((_, i) => prof[(i - r + 12) % 12]);
+    const mx = xs.reduce((a, b) => a + b) / 12, my = ys.reduce((a, b) => a + b) / 12;
+    let sxy = 0, sxx = 0, syy = 0;
+    for (let i = 0; i < 12; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sxx += (xs[i] - mx) ** 2; syy += (ys[i] - my) ** 2; }
+    return sxy / Math.sqrt(sxx * syy || 1);
+  };
+  let best = null;
+  for (let r = 0; r < 12; r++) for (const [mode, prof] of [["maj", MAJ], ["min", MIN]]) {
+    const c = corr(prof, r); if (!best || c > best.c) best = { tonic: r, mode, c };
+  }
+  detectedKey = best; fillKeySel();
+}
+const keyLabel = k => `${NOTE_NAMES[k.tonic]} ${k.mode === "maj" ? "major" : "minor"}`;
+function fillKeySel() {
+  const s = $("keySel"), cur = s.value;
+  let html = `<option value="auto">Auto${detectedKey ? " (" + keyLabel(detectedKey) + ")" : ""}</option>`;
+  for (const mode of ["maj", "min"]) for (let r = 0; r < 12; r++) html += `<option value="${r}:${mode}">${keyLabel({ tonic: r, mode })}</option>`;
+  s.innerHTML = html; s.value = cur && [...s.options].some(o => o.value === cur) ? cur : "auto";
+}
+function chosenKey() {
+  const v = $("keySel").value;
+  if (v === "auto") return detectedKey;
+  const [r, mode] = v.split(":"); return { tonic: +r, mode };
+}
+// move pitch p by `steps` scale degrees within the key (snapping to the scale first)
+function diatonicShift(p, steps, key) {
+  const sc = SCALES[key.mode], rel = p - key.tonic, oct = Math.floor(rel / 12), pc = ((rel % 12) + 12) % 12;
+  let idx = 0, bd = 99;
+  sc.forEach((s, i) => { const d = Math.min(Math.abs(s - pc), 12 - Math.abs(s - pc)); if (d < bd) { bd = d; idx = i; } });
+  let base = oct * 12 + sc[idx];
+  if (pc - sc[idx] > 6) base += 12; else if (sc[idx] - pc > 6) base -= 12;
+  const ni = idx + steps, o2 = Math.floor(ni / 7);
+  return key.tonic + base - sc[idx] + sc[((ni % 7) + 7) % 7] + 12 * o2;
+}
+// one segment per sung syllable / pitch change: {start, end, pitch}
+function sungSegments() {
+  const segs = [], fp = contour.fp / 1000;
+  const medianPitch = (a, b) => {
+    const v = [];
+    for (let q = Math.floor(a / fp); q < Math.min(contour.f0.length, Math.ceil(b / fp)); q++) if (contour.f0[q] > 0) v.push(contour.f0[q]);
+    if (v.length < 3) return null;
+    v.sort((x, y) => x - y); return v[v.length >> 1];
+  };
+  for (const on of bounds.filter(b => b.k === "on")) {
+    const off = bounds.find(b => b.k === "off" && b.t > on.t);
+    if (!off) continue;
+    const cuts = bounds.filter(b => (b.k === "change" || b.k === "syl") && b.t > on.t + 0.05 && b.t < off.t - 0.05).map(b => b.t);
+    const pre = bounds.filter(b => b.k === "syl" && b.t <= on.t && b.t >= on.t - 0.25).pop();
+    const edges = [on.t, ...cuts, off.t];
+    for (let i = 0; i < edges.length - 1; i++) {
+      const a = edges[i], b = edges[i + 1];
+      if (b - a < 0.07) continue;
+      const m = medianPitch(a, b);
+      if (m == null) continue;
+      segs.push({ start: i === 0 && pre ? pre.t : a, end: b, pitch: Math.round(m) });
+    }
+  }
+  return segs;
+}
+function autoPopulate(ch = drawCh, steps = +$("autoVoice").value) {
+  if (!contour || !bounds.length) { status("Record or import a vocal first", true); return 0; }
+  const key = chosenKey();
+  if (steps !== 0 && !key) { status("Couldn't detect a key: pick one from the list", true); return 0; }
+  const segs = sungSegments();
+  if (!segs.length) { status("No sung notes found", true); return 0; }
+  pushUndo();
+  const made = segs.map(s => ({ id: nextId++, start: s.start, dur: s.end - s.start,
+    pitch: Math.max(0, Math.min(127, steps === 0 ? s.pitch : diatonicShift(s.pitch, steps, key))),
+    vel: 100, ch }));
+  S.notes.push(...made); sel = new Set(made.map(n => n.id)); changed();
+  status(`Added ${made.length} notes to ${trk(ch).name}` + (steps ? ` in ${keyLabel(key)}` : "") + ". They're selected: drag, transpose (↑↓) or delete as needed. Ctrl+Z to undo.");
+  return made.length;
+}
+// a new full take with an empty lead track: fill the lead track with what was sung
+function autoFillLead() {
+  const leadCh = eff("midi", "lead_channel");
+  if (!leadCh || S.notes.some(n => n.ch === leadCh)) return false;
+  const n = autoPopulate(leadCh, 0);
+  if (n) status(`Added ${n} notes to ${trk(leadCh).name} from your take: it steers the lead, so fix any wrong notes there. Ctrl+Z to undo.`);
+  return n > 0;
+}
+function splitAtConsonants() {
+  if (!bounds.length) { status("Record or import a vocal first", true); return; }
+  const targets = sel.size ? S.notes.filter(n => sel.has(n.id)) : S.notes.filter(editable);
+  const which = sel.size ? "selected" : "all";
+  const cutsAll = bounds.filter(b => b.k === "syl").map(b => b.t);
+  pushUndo();
+  const newSel = new Set(); let splits = 0;
+  for (const n of targets) {
+    const a = n.start, b = n.start + n.dur;
+    const cuts = cutsAll.filter(t => t > a + 0.06 && t < b - 0.06);
+    if (!cuts.length) { newSel.add(n.id); continue; }
+    const edges = [a, ...cuts, b];
+    S.notes = S.notes.filter(x => x !== n);
+    for (let i = 0; i < edges.length - 1; i++) {
+      const piece = { ...n, id: nextId++, start: edges[i], dur: edges[i + 1] - edges[i] };
+      S.notes.push(piece); newSel.add(piece.id);
+    }
+    splits += cuts.length;
+  }
+  sel = newSel; changed();
+  status(splits ? `Split ${which} notes at ${splits} syllable breaks (Ctrl+Z to undo)` : "No syllable breaks inside those notes");
+}
+// nearest boundary within ~10 px (or maxSec), optionally filtered by kind
+function magnet(t, kinds, maxSec) {
+  if (!$("snapVocal").checked || !bounds.length) return null;
+  const thr = maxSec ?? 10 / view.pps;
+  let best = null;
+  for (const b of bounds) {
+    if (kinds && !kinds.includes(b.k)) continue;
+    const d = Math.abs(b.t - t);
+    if (d <= thr && (!best || d < Math.abs(best.t - t))) best = b;
+  }
+  return best ? best.t : null;
+}
+const STARTS = ["on", "change", "syl"], ENDS = ["off", "change", "syl"];
+// snap a single edge: vocal boundary if close, else grid; Alt = free
+function snapEdge(t, e, kinds, gridFn = snapRound) {
+  if (e && e.altKey) return t;
+  const m = magnet(t, kinds);
+  if (m != null) { snapLine = m; return m; }
+  return gridFn(t);
+}
+// the sung segment around t: [previous start/change, next stop/change]
+function segmentAt(t) {
+  let a = null, b = null;
+  for (const x of bounds) {
+    if (x.t <= t && STARTS.includes(x.k)) a = x.t;
+    if (x.t > t && ENDS.includes(x.k)) { b = x.t; break; }
+  }
+  if (a == null || b == null) return null;
+  // make sure no "off" sits between a and t (i.e. t is actually inside a sung region)
+  if (bounds.some(x => x.k === "off" && x.t > a && x.t <= t)) return null;
+  return [a, b];
+}
+function fitToVocal() {
+  const s = S.notes.filter(n => sel.has(n.id));
+  if (!s.length || !bounds.length) { status(bounds.length ? "Select notes first" : "No vocal analysis yet", !bounds.length); return; }
+  pushUndo();
+  let moved = 0;
+  for (const n of s) {
+    const a = magnet(n.start, STARTS, 0.3) ?? n.start;
+    let b = magnet(n.start + n.dur, ENDS, 0.3) ?? n.start + n.dur;
+    if (b - a < 0.03) b = n.start + n.dur;
+    if (b - a >= 0.03) { if (a !== n.start || b !== n.start + n.dur) moved++; n.start = a; n.dur = b - a; }
+  }
+  changed();
+  status(`Fitted ${moved} of ${s.length} notes to the vocal (Ctrl+Z to undo)`);
+}
+
+// ======================================================================
+// server
+// ======================================================================
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  const ct = r.headers.get("content-type") || "";
+  const data = ct.includes("json") ? await r.json() : await r.arrayBuffer();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+const P = () => "p=" + encodeURIComponent(project);
+
+let saveTimer = null;
+const projectBody = () => JSON.stringify({
+  bpm: S.bpm, snap: S.snap, latency_ms: S.latency_ms, settings: S.settings, tracks: S.tracks,
+  notes: S.notes.map(({start, dur, pitch, vel, ch, gain_db}) => ({start, dur, pitch, vel, ch, gain_db: gain_db || 0})) });
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  const name = project;                 // save to the project that was edited, even after a switch
+  saveTimer = setTimeout(async () => {
+    saveTimer = null;
+    try { await api("/api/project?p=" + encodeURIComponent(name), { method: "POST", body: projectBody() }); }
+    catch (e) { status("Save failed: " + e.message, true); }
+  }, 500);
+}
+// finish a pending save now (before switching, renaming or copying a project)
+async function saveNow() {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer); saveTimer = null;
+  await api("/api/project?" + P(), { method: "POST", body: projectBody() });
+}
+
+async function loadProjectList(select) {
+  const { projects } = await api("/api/projects");
+  if (!projects.length) projects.push("untitled");
+  if (select && !projects.includes(select)) projects.push(select);
+  $("projSel").innerHTML = projects.map(p => `<option>${p}</option>`).join("");
+  return projects;
+}
+
+async function openProject(name) {
+  try { await saveNow(); } catch (e) { status("Save failed: " + e.message, true); return; }
+  stopAll();
+  project = name; localStorage.setItem("harmonizer.project", name);
+  $("projSel").value = name;
+  const d = await api("/api/project?" + P());
+  S.bpm = d.bpm; S.snap = String(d.snap ?? "0.5"); S.settings = d.settings || {};
+  S.latency_ms = d.latency_ms ?? null;
+  S.notes = d.notes.map(n => ({ ...n, id: nextId++ }));
+  S.tracks = defaultTracks().map((t, i) => ({ ...t, ...(d.tracks?.[i] || {}) }));
+  buildTracks();
+  sel.clear(); undoStack = []; redoStack = [];
+  $("bpm").value = S.bpm; $("snap").value = S.snap;
+  if ($("snap").value !== S.snap) { S.snap = "0.5"; $("snap").value = S.snap; }   // repair odd saved values
+  $("latency").value = S.latency_ms ?? "";
+  vocalBuf = renderBuf = peaks = contour = null; bounds = [];
+  audioSel = null; updateAudioUI();
+  showRender(d.render);
+  buildSettings(); buildReverb(); updateSelUI(); draw();
+  status(`Project “${name}”`);
+  $("empty").hidden = !!d.has_vocal;
+  if (d.has_vocal) await loadVocal();
+  if (d.render) loadRenderAudio(d.render.mix).catch(() => {});
+}
+
+async function loadVocal(keepView = false) {
+  status("Loading vocal…");
+  const buf = await api(`/projects/${encodeURIComponent(project)}/vocal.wav?t=${Date.now()}`);
+  vocalBuf = await ac().decodeAudioData(buf);
+  $("empty").hidden = true;
+  computePeaks();
+  draw();
+  status("Analysing pitch (first time takes a few seconds)…");
+  const a = await api("/api/analysis?" + P());
+  contour = a;
+  computeBoundaries();
+  // centre the view on what was sung
+  const v = a.f0.filter(x => x > 0).sort((x, y) => x - y);
+  if (v.length && !keepView) { const med = v[v.length >> 1]; view.top = Math.min(MAXP, Math.round(med) + 14); }
+  draw();
+  status(`Vocal loaded (${vocalBuf.duration.toFixed(1)} s)`);
+}
+
+function computePeaks() {
+  const d = vocalBuf.getChannelData(0), per = Math.max(1, Math.floor(vocalBuf.sampleRate / 200));
+  const n = Math.ceil(d.length / per), mx = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let m = 0; const e = Math.min(d.length, (i + 1) * per);
+    for (let j = i * per; j < e; j++) { const a = Math.abs(d[j]); if (a > m) m = a; }
+    mx[i] = m;
+  }
+  let g = 0; for (const v of mx) g = Math.max(g, v);
+  peaks = { rate: vocalBuf.sampleRate / per, data: mx, norm: g || 1 };
+}
+
+// ======================================================================
+// undo
+// ======================================================================
+// a step holds the notes, the sound settings and the tracks (names, mute, solo)
+const snapshot = () => JSON.stringify({ notes: S.notes, settings: S.settings, tracks: S.tracks });
+let undoTag = null, undoTagT = 0;
+function pushUndo() { undoStack.push(snapshot()); if (undoStack.length > 200) undoStack.shift(); redoStack = []; undoTag = null; }
+// settings changes: one undo step per gesture (a whole slider drag, not every pixel of it)
+function pushSettingsUndo(tag) {
+  const now = performance.now();
+  if (tag && tag === undoTag && now - undoTagT < 1500) { undoTagT = now; return; }
+  pushUndo(); undoTag = tag; undoTagT = now;
+}
+function restore(json) {
+  const st = JSON.parse(json);
+  const soundChanged = JSON.stringify(S.settings) !== JSON.stringify(st.settings) || JSON.stringify(S.tracks) !== JSON.stringify(st.tracks);
+  S.notes = st.notes; S.settings = st.settings; S.tracks = st.tracks;
+  sel = new Set([...sel].filter(id => S.notes.some(n => n.id === id)));
+  if (soundChanged) { buildTracks(); buildTrackVoice(); buildReverb(); buildMaster(); }
+}
+function undo() { if (!undoStack.length) { status("Nothing to undo"); return; } undoTag = null; redoStack.push(snapshot()); restore(undoStack.pop()); changed(); }
+function redo() { if (!redoStack.length) { status("Nothing to redo"); return; } undoTag = null; undoStack.push(snapshot()); restore(redoStack.pop()); changed(); }
+function changed() { updateSelUI(); updateTrackCounts(); draw(); scheduleSave(); }
+
+// ======================================================================
+// drawing
+// ======================================================================
+const tx = t => KEYW + (t - view.x0) * view.pps;
+const xt = x => view.x0 + (x - KEYW) / view.pps;
+const py = p => LANEH + (view.top - p) * view.rowH;          // top of row p
+const yp = y => view.top - Math.floor((y - LANEH) / view.rowH);
+
+function resize() {
+  const wr = $("rollwrap").getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const r = { width: wr.width, height: Math.max(0, wr.height - hscroll.offsetHeight) };   // leave room for the scrollbar
+  canvas.width = r.width * dpr; canvas.height = r.height * dpr;
+  canvas.style.width = r.width + "px"; canvas.style.height = r.height + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+const W = () => canvas.width / (window.devicePixelRatio || 1);
+const H = () => canvas.height / (window.devicePixelRatio || 1);
+
+// horizontal scrollbar under the roll (drawn by us, so it looks the same in every browser).
+// The thumb shows the visible part of the song; dragging it, clicking the track or wheeling over it moves view.x0.
+const hscroll = $("hscroll"), hthumb = $("hthumb");
+let hsDrag = null;
+function hsGeom(total) {
+  const vis = (W() - KEYW) / view.pps;
+  total = total ?? Math.max(songEnd() + vis * 0.5, view.x0 + vis);
+  const lo = X0MIN(), span = total - lo;
+  const trackW = hscroll.clientWidth, thumbW = Math.max(24, Math.min(trackW, trackW * vis / span));
+  return { vis, total, lo, trackW, thumbW, secPerPx: Math.max(0, span - vis) / Math.max(1, trackW - thumbW) };
+}
+function syncHScroll() {
+  const g = hsGeom(hsDrag?.total);
+  const left = g.secPerPx ? (view.x0 - g.lo) / g.secPerPx : 0;
+  hthumb.style.width = g.thumbW + "px";
+  hthumb.style.left = Math.max(0, Math.min(g.trackW - g.thumbW, left)) + "px";
+}
+hscroll.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  const g = hsGeom();
+  if (e.target !== hthumb) {            // click on the track: centre the thumb there, then keep dragging
+    const x = e.clientX - hscroll.getBoundingClientRect().left;
+    view.x0 = g.lo + Math.max(0, (x - g.thumbW / 2) * g.secPerPx);
+  }
+  hsDrag = { x: e.clientX, x0: view.x0, total: g.total, secPerPx: g.secPerPx };
+  hscroll.setPointerCapture(e.pointerId); hthumb.classList.add("drag"); draw();
+});
+hscroll.addEventListener("pointermove", e => {
+  if (!hsDrag) return;
+  view.x0 = Math.max(X0MIN(), Math.min(hsDrag.total - hsGeom(hsDrag.total).vis, hsDrag.x0 + (e.clientX - hsDrag.x) * hsDrag.secPerPx));
+  draw();
+});
+const hsEnd = () => { if (!hsDrag) return; hsDrag = null; hthumb.classList.remove("drag"); draw(); };
+hscroll.addEventListener("pointerup", hsEnd);
+hscroll.addEventListener("pointercancel", hsEnd);
+hscroll.addEventListener("wheel", e => {
+  e.preventDefault();
+  view.x0 = Math.max(X0MIN(), view.x0 + (e.deltaX || e.deltaY) / view.pps); draw();
+}, { passive: false });
+
+let boxSel = null, hoverNote = null;
+function draw() {
+  syncHScroll();
+  const w = W(), h = H();
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = "#181b21"; ctx.fillRect(0, 0, w, h);
+
+  // rows
+  const bottom = view.top - Math.ceil((h - LANEH) / view.rowH);
+  for (let p = view.top; p >= bottom; p--) {
+    const y = py(p);
+    ctx.fillStyle = isBlack(p) ? "#15171c" : "#1c1f26";
+    ctx.fillRect(KEYW, y, w - KEYW, view.rowH);
+    if (p % 12 === 0) { ctx.fillStyle = "#2c313d"; ctx.fillRect(KEYW, y + view.rowH - 1, w - KEYW, 1); }
+  }
+
+  // beat / bar lines
+  const b = beatSec(), t0 = xt(KEYW), t1 = xt(w);
+  const g = gridSec();
+  if (g && g * view.pps > 6) {
+    ctx.fillStyle = "#20242c";
+    for (let t = Math.ceil(t0 / g) * g; t < t1; t += g) ctx.fillRect(Math.round(tx(t)), LANEH, 1, h);
+  }
+  for (let k = Math.max(0, Math.ceil(t0 / b)); k * b < t1; k++) {
+    const x = Math.round(tx(k * b));
+    ctx.fillStyle = k % 4 === 0 ? "#3a4050" : "#272b35";
+    ctx.fillRect(x, LANEH, 1, h);
+  }
+
+  // sung-note boundaries (faint guide lines when snapping to vocal)
+  const BCOL = { on: "120,220,140", off: "255,120,120", change: "255,215,110", syl: "200,140,255" };
+  if ($("snapVocal").checked) {
+    for (const bd of bounds) {
+      if (bd.t < t0 || bd.t > t1) continue;
+      ctx.fillStyle = `rgba(${BCOL[bd.k]},0.13)`;
+      ctx.fillRect(Math.round(tx(bd.t)), LANEH, 1, h);
+    }
+  }
+
+  // sung pitch contour
+  if (contour && contour.f0.length) {
+    const fp = contour.fp / 1000;
+    ctx.strokeStyle = "rgba(255,255,255,0.45)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); let pen = false;
+    const i0 = Math.max(0, Math.floor(t0 / fp)), i1 = Math.min(contour.f0.length, Math.ceil(t1 / fp) + 1);
+    for (let i = i0; i < i1; i++) {
+      const m = contour.f0[i];
+      if (m <= 0) { pen = false; continue; }
+      const x = tx(i * fp), y = LANEH + (view.top - m) * view.rowH + view.rowH / 2;
+      pen ? ctx.lineTo(x, y) : ctx.moveTo(x, y); pen = true;
+    }
+    ctx.stroke();
+  }
+
+  // notes
+  const leadCh = eff("midi", "lead_channel");
+  // other tracks first (faint, "ghost" reference), then the editable ones on top
+  const ghosts = S.notes.filter(n => visible(n) && !editable(n));
+  const live = S.notes.filter(n => visible(n) && editable(n));
+  for (const n of ghosts) {
+    const x = tx(n.start), x2 = tx(n.start + n.dur), y = py(n.pitch);
+    if (x2 < KEYW || x > w || y > h || y + view.rowH < LANEH) continue;
+    const col = CH_COLORS[(n.ch - 1) % NTRACKS];
+    ctx.globalAlpha = audible(n) ? 0.2 : 0.08;
+    ctx.fillStyle = col; ctx.fillRect(x + 0.5, y + 1, Math.max(2, x2 - x - 1), view.rowH - 2);
+    ctx.globalAlpha = audible(n) ? 0.55 : 0.25;
+    ctx.strokeStyle = col; ctx.strokeRect(x + 1, y + 1.5, Math.max(2, x2 - x - 2), view.rowH - 3);
+    ctx.globalAlpha = 1;
+  }
+  for (const n of live) {
+    const x = tx(n.start), x2 = tx(n.start + n.dur), y = py(n.pitch);
+    if (x2 < KEYW || x > w || y > h || y + view.rowH < LANEH) continue;
+    const col = CH_COLORS[(n.ch - 1) % NTRACKS];
+    ctx.globalAlpha = (0.35 + 0.65 * (n.vel / 127)) * (audible(n) ? 1 : 0.35);
+    ctx.fillStyle = col;
+    ctx.fillRect(x + 0.5, y + 1, Math.max(2, x2 - x - 1), view.rowH - 2);
+    ctx.globalAlpha = 1;
+    if (n.ch === leadCh) { ctx.strokeStyle = "#fff"; ctx.setLineDash([3, 2]); ctx.strokeRect(x + 1, y + 1.5, Math.max(2, x2 - x - 2), view.rowH - 3); ctx.setLineDash([]); }
+    if (sel.has(n.id)) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, Math.max(2, x2 - x - 2), view.rowH - 2); ctx.lineWidth = 1; }
+    const g = n.gain_db || 0, gTxt = g ? `${g > 0 ? "+" : ""}${g}` : "";
+    if (x2 - x > 30 && view.rowH >= 11) {
+      ctx.fillStyle = "rgba(0,0,0,0.7)"; ctx.font = "10px system-ui";
+      ctx.fillText(noteName(n.pitch) + (gTxt && x2 - x > 52 ? `  ${gTxt}dB` : ""), x + 4, y + view.rowH - 3.5);
+    } else if (gTxt && view.rowH >= 11) {
+      ctx.fillStyle = "rgba(0,0,0,0.7)"; ctx.font = "9px system-ui";
+      ctx.fillText(gTxt, x + 2, y + view.rowH - 3.5);
+    }
+    if (g) {                                            // small level marker on the note's left edge
+      ctx.fillStyle = g > 0 ? "#ffe082" : "#90a4ae";
+      ctx.fillRect(x + 1, y + 1, 3, view.rowH - 2);
+    }
+  }
+
+  // box selection
+  if (boxSel) {
+    ctx.strokeStyle = "#7aa2ff"; ctx.fillStyle = "rgba(122,162,255,0.12)";
+    const x = Math.min(boxSel.x0, boxSel.x1), y = Math.min(boxSel.y0, boxSel.y1);
+    ctx.fillRect(x, y, Math.abs(boxSel.x1 - boxSel.x0), Math.abs(boxSel.y1 - boxSel.y0));
+    ctx.strokeRect(x, y, Math.abs(boxSel.x1 - boxSel.x0), Math.abs(boxSel.y1 - boxSel.y0));
+  }
+
+  // top lane: ruler + waveform
+  ctx.fillStyle = "#111318"; ctx.fillRect(KEYW, 0, w - KEYW, LANEH);
+  if (peaks) {
+    ctx.fillStyle = "#3d6a8a";
+    const mid = 16 + (LANEH - 16) / 2, amp = (LANEH - 20) / 2;
+    for (let x = KEYW; x < w; x++) {
+      const ta = xt(x), tb = xt(x + 1);
+      const a = Math.floor(ta * peaks.rate), c = Math.ceil(tb * peaks.rate);
+      if (c < 0 || a >= peaks.data.length) continue;
+      let m = 0; for (let i = Math.max(0, a); i < Math.min(peaks.data.length, c); i++) m = Math.max(m, peaks.data[i]);
+      const hh = (m / peaks.norm) * amp;
+      ctx.fillRect(x, mid - hh, 1, hh * 2 || 1);
+    }
+  }
+  ctx.font = "10px system-ui"; ctx.fillStyle = "#8a91a0";
+  const barPx = 4 * b * view.pps, every = barPx < 28 ? Math.ceil(28 / barPx) : 1;
+  for (let k = Math.max(0, Math.ceil(t0 / (4 * b))); k * 4 * b < t1; k++) {
+    if (k % every) continue;
+    const x = tx(k * 4 * b);
+    ctx.fillRect(x, 0, 1, 14); ctx.fillText(String(k + 1), x + 3, 10);
+  }
+  if (contour?.cons) {                             // consonant regions shaded in the top strip
+    ctx.fillStyle = "rgba(200,140,255,0.25)";
+    for (const [s, e] of contour.cons) {
+      if (e < t0 || s > t1) continue;
+      const xa = Math.max(KEYW, tx(s));
+      ctx.fillRect(xa, 16, Math.max(1, tx(e) - xa), LANEH - 17);
+    }
+  }
+  for (const bd of bounds) {                       // boundary ticks under the waveform
+    if (bd.t < t0 || bd.t > t1) continue;
+    ctx.fillStyle = `rgba(${BCOL[bd.k]},0.85)`;
+    ctx.fillRect(Math.round(tx(bd.t)), LANEH - 9, 1.5, 8);
+  }
+  // selected audio, and where it would land while being dragged
+  if (audioSel) {
+    const moving = drag && drag.mode === "audioMove";
+    const xa = tx(audioSel.a), xb = tx(audioSel.b);
+    ctx.fillStyle = moving && !drag.copy ? "rgba(122,162,255,0.08)" : "rgba(122,162,255,0.28)";
+    ctx.fillRect(Math.max(KEYW, xa), 0, Math.max(0, xb - Math.max(KEYW, xa)), LANEH);
+    ctx.fillStyle = "rgba(122,162,255,0.05)";
+    ctx.fillRect(Math.max(KEYW, xa), LANEH, Math.max(0, xb - Math.max(KEYW, xa)), h);
+    if (moving && drag.delta) {
+      const d = drag.delta, na = tx(audioSel.a + d), nb = tx(audioSel.b + d);
+      ctx.fillStyle = "rgba(158,203,255,0.18)"; ctx.fillRect(Math.max(KEYW, na), 0, Math.max(0, nb - Math.max(KEYW, na)), h);
+      if (peaks) {                                   // ghost waveform at the new spot
+        ctx.fillStyle = "#9ecbff";
+        const mid = 16 + (LANEH - 16) / 2, amp = (LANEH - 20) / 2;
+        for (let px = Math.max(KEYW, Math.floor(na)); px < Math.min(w, nb); px++) {
+          const ta = xt(px) - d, tb = xt(px + 1) - d;
+          let m = 0;
+          for (let i = Math.max(0, Math.floor(ta * peaks.rate)); i < Math.min(peaks.data.length, Math.ceil(tb * peaks.rate)); i++) m = Math.max(m, peaks.data[i]);
+          const hh = (m / peaks.norm) * amp; ctx.fillRect(px, mid - hh, 1, hh * 2 || 1);
+        }
+      }
+      ctx.fillStyle = "#fff"; ctx.font = "11px system-ui";
+      ctx.fillText(`${d > 0 ? "+" : ""}${d.toFixed(2)} s${drag.copy ? " (copy)" : ""}`, Math.max(KEYW + 4, na + 4), 13);
+    }
+  }
+  ctx.fillStyle = "#333845"; ctx.fillRect(KEYW, LANEH - 1, w - KEYW, 1);
+  if (snapLine != null && drag) {                  // shows what the edge just snapped to
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    ctx.fillRect(Math.round(tx(snapLine)), 0, 1, h);
+  }
+
+  if (tx(0) > KEYW) {                              // before 0 s: shade it, nothing lives there
+    ctx.fillStyle = "rgba(8,9,12,0.6)"; ctx.fillRect(KEYW, 0, tx(0) - KEYW, h);
+    ctx.fillStyle = "#3a4152"; ctx.fillRect(Math.round(tx(0)), 0, 1, h);
+  }
+
+  // keyboard
+  for (let p = view.top; p >= bottom; p--) {
+    const y = py(p);
+    ctx.fillStyle = isBlack(p) ? "#2a2d35" : "#c9ccd4";
+    ctx.fillRect(0, y, KEYW - 1, view.rowH - 1);
+    if (p % 12 === 0 || view.rowH >= 16) {
+      ctx.fillStyle = isBlack(p) ? "#aaa" : "#333"; ctx.font = "10px system-ui";
+      ctx.fillText(noteName(p), 4, y + view.rowH - 3.5);
+    }
+  }
+  ctx.fillStyle = "#15171c"; ctx.fillRect(0, 0, KEYW, LANEH);
+
+  // playhead
+  const px = tx(playhead);
+  if (recording && playhead > recording.from) {     // the region being replaced
+    const xa = Math.max(KEYW, tx(recording.from)), xb = tx(playhead);
+    ctx.fillStyle = "rgba(255,92,92,0.10)"; ctx.fillRect(xa, 0, xb - xa, h);
+    ctx.fillStyle = "rgba(255,92,92,0.6)"; ctx.fillRect(Math.round(tx(recording.from)), 0, 1, h);
+  }
+  if (px >= KEYW) { ctx.fillStyle = recording ? "#ff5c5c" : "#fff"; ctx.fillRect(Math.round(px), 0, 1.5, h); }
+
+  $("posInfo").textContent = `${playhead.toFixed(2)} s · bar ${(Math.floor(playhead / (4 * b)) + 1)}.${Math.floor(playhead / b) % 4 + 1}`;
+}
+
+// ======================================================================
+// mouse
+// ======================================================================
+let drag = null;
+function hit(x, y) {
+  for (let i = S.notes.length - 1; i >= 0; i--) {
+    const n = S.notes[i];
+    if (!editable(n) || !visible(n)) continue;
+    const x1 = tx(n.start), x2 = tx(n.start + n.dur), y1 = py(n.pitch);
+    if (x >= x1 && x <= x2 && y >= y1 && y < y1 + view.rowH) return { n, edge: x2 - x < Math.min(8, (x2 - x1) / 3) };
+  }
+  return null;
+}
+function pos(e) { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+canvas.addEventListener("mousedown", e => {
+  const [x, y] = pos(e);
+  if (x < KEYW && y > LANEH) { audition(yp(y)); return; }
+  if (y < LANEH) {
+    if (recording || x < KEYW) return;
+    focusArea = "audio";
+    const t = Math.max(0, xt(x));
+    if (audioSel && vocalBuf && t >= audioSel.a && t <= audioSel.b && !audioBusy) {
+      drag = { mode: "audioMove", t0: t, delta: 0, copy: e.ctrlKey || e.metaKey };   // drag the selection
+    } else {
+      drag = { mode: "audioSel", t0: t, x0: x };                                      // click = seek, drag = select
+      audioSel = null; updateAudioUI(); draw();
+    }
+    return;
+  }
+  focusArea = "notes";
+  const h = hit(x, y);
+  if (e.button === 2) {
+    if (h) { pushUndo(); S.notes = S.notes.filter(n => n !== h.n); sel.delete(h.n.id); changed(); }
+    return;
+  }
+  if (h) {
+    if (e.shiftKey) { sel.has(h.n.id) ? sel.delete(h.n.id) : sel.add(h.n.id); updateSelUI(); draw(); return; }
+    if (!sel.has(h.n.id)) { sel = new Set([h.n.id]); }
+    pushUndo();
+    drag = { mode: h.edge ? "resize" : "move", anchor: h.n, t: xt(x), p: yp(y),
+             orig: S.notes.filter(n => sel.has(n.id)).map(n => ({ n, start: n.start, dur: n.dur, pitch: n.pitch })) };
+    if (!h.edge) audition(h.n.pitch);
+    updateSelUI(); draw();
+  } else if (e.shiftKey) {
+    boxSel = { x0: x, y0: y, x1: x, y1: y, base: new Set(sel) };
+    drag = { mode: "box" };
+  } else {
+    const root = yp(y), tc = Math.max(0, xt(x));
+    let start, dur, fixed = false;
+    const seg = (e.ctrlKey || e.metaKey) ? segmentAt(tc) : null;
+    if (e.ctrlKey || e.metaKey) {
+      if (!seg) { status("Ctrl+click inside a sung note (on the white pitch line) to fill it", true); return; }
+      [start, dur] = [seg[0], seg[1] - seg[0]]; fixed = true;
+    } else {
+      snapLine = null;
+      start = Math.max(0, snapEdge(tc, e, STARTS, snapFloor));
+      dur = lastDur || gridSec() || beatSec();
+    }
+    pushUndo();
+    const ivs = $("chordSel").value.split(",").map(Number);
+    const made = ivs.map(iv => root + iv).filter(p => p >= 0 && p <= 127)
+      .map(p => ({ id: nextId++, start, dur, pitch: p, vel: 100, ch: drawCh }));
+    S.notes.push(...made);
+    sel = new Set(made.map(n => n.id));
+    drag = { mode: fixed ? "none" : "resize", anchor: made[0], t: xt(x), x0: x, p: root, created: true,
+             orig: made.map(n => ({ n, start: n.start, dur: n.dur, pitch: n.pitch })) };
+    made.forEach(n => audition(n.pitch));
+    updateSelUI(); draw();
+  }
+});
+
+window.addEventListener("mousemove", e => {
+  const [x, y] = pos(e);
+  if (!drag) {
+    const h = (x > KEYW && y > LANEH) ? hit(x, y) : null;
+    const overSel = y < LANEH && audioSel && xt(x) >= audioSel.a && xt(x) <= audioSel.b;
+    canvas.style.cursor = y < LANEH ? (overSel ? "grab" : "text") : h ? (h.edge ? "ew-resize" : "grab") : x < KEYW ? "pointer" : "crosshair";
+    return;
+  }
+  if (drag.mode === "audioSel") {
+    if (Math.abs(x - drag.x0) < 4) return;
+    const t = Math.max(0, xt(x)), end = vocalBuf ? vocalBuf.duration : t;
+    audioSel = { a: Math.min(drag.t0, t), b: Math.min(end, Math.max(drag.t0, t)) };
+    updateAudioUI(); draw(); return;
+  }
+  if (drag.mode === "audioMove") {
+    let d = xt(x) - drag.t0;
+    const g = gridSec();
+    if (!e.altKey && g) d = Math.round(d / g) * g;     // move in whole grid steps (keeps the rhythm)
+    drag.delta = Math.max(-audioSel.a, d);
+    canvas.style.cursor = drag.copy ? "copy" : "grabbing";
+    draw(); return;
+  }
+  if (drag.mode === "box") {
+    boxSel.x1 = x; boxSel.y1 = y;
+    const ta = xt(Math.min(boxSel.x0, x)), tb = xt(Math.max(boxSel.x0, x));
+    const pa = yp(Math.max(boxSel.y0, y)), pb = yp(Math.min(boxSel.y0, y));
+    sel = new Set(boxSel.base);
+    for (const n of S.notes) if (editable(n) && visible(n) && n.start < tb && n.start + n.dur > ta && n.pitch >= pa && n.pitch <= pb) sel.add(n.id);
+    updateSelUI(); draw(); return;
+  }
+  if (drag.mode === "none") return;
+  const a = drag.orig.find(o => o.n === drag.anchor);
+  const raw = xt(x) - drag.t;
+  snapLine = null;
+  if (drag.mode === "move") {
+    // snap either the start or the end of the anchor note, whichever lands nearer a vocal boundary
+    const cs = a.start + raw;
+    let ns;
+    if (e.altKey) ns = cs;
+    else {
+      const ms = magnet(cs, STARTS), me = magnet(cs + a.dur, ENDS);
+      const ds = ms == null ? Infinity : Math.abs(ms - cs), de = me == null ? Infinity : Math.abs(me - (cs + a.dur));
+      if (ds <= de && ms != null) { ns = ms; snapLine = ms; }
+      else if (me != null) { ns = me - a.dur; snapLine = me; }
+      else ns = snapRound(cs);
+    }
+    const minStart = Math.min(...drag.orig.map(o => o.start));
+    let dt = ns - a.start; if (minStart + dt < 0) dt = -minStart;
+    const dp = yp(y) - drag.p;
+    for (const o of drag.orig) { o.n.start = o.start + dt; o.n.pitch = Math.max(0, Math.min(127, o.pitch + dp)); }
+    if (dp !== drag.lastDp) { drag.lastDp = dp; if (dp) audition(a.pitch + dp); }
+  } else if (drag.mode === "resize") {
+    const minD = 0.03;
+    if (drag.created && !drag.moved) {
+      if (Math.abs(x - drag.x0) < 4) return;       // plain click keeps the default length
+      drag.moved = true;
+    }
+    // a freshly placed note is sized from its start; an existing one from its old end
+    const base = drag.created ? a.start + (xt(x) - a.start) : a.start + a.dur + raw;
+    let ne = snapEdge(base, e, ENDS);
+    if (ne - a.start < minD) { ne = a.start + Math.max(minD, gridSec() && !e.altKey ? gridSec() : minD); snapLine = null; }
+    const dd = ne - (a.start + a.dur);
+    for (const o of drag.orig) o.n.dur = Math.max(minD, o.dur + dd);
+  }
+  draw();
+});
+
+window.addEventListener("mouseup", e => {
+  if (!drag) return;
+  if (drag.mode === "audioSel") {
+    if (!audioSel || audioSel.b - audioSel.a < 0.02) { audioSel = null; seek(drag.t0); }
+    drag = null; updateAudioUI(); draw(); return;
+  }
+  if (drag.mode === "audioMove") {
+    const { delta, copy } = drag; drag = null;
+    if (Math.abs(delta) >= 0.005) editAudio(copy ? "copy" : "move", delta);
+    draw(); return;
+  }
+  if (drag.mode === "resize" && (!drag.created || drag.moved)) lastDur = drag.anchor.dur;
+  snapLine = null;
+  if (drag.mode === "none") changed();
+  if (drag.mode === "move" || drag.mode === "resize") {
+    // drop the undo entry if nothing changed
+    if (drag.orig.every(o => o.n.start === o.start && o.n.dur === o.dur && o.n.pitch === o.pitch) && !drag.created) undoStack.pop();
+    changed();
+  }
+  boxSel = null; drag = null; draw();
+});
+
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  const [x] = pos(e);
+  if (e.ctrlKey) {
+    const t = xt(x), f = Math.exp(-e.deltaY * 0.0015);
+    view.pps = Math.max(8, Math.min(1500, view.pps * f));
+    view.x0 = Math.max(X0MIN(), t - (x - KEYW) / view.pps);
+  } else if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+    const d = e.shiftKey ? e.deltaY : e.deltaX;
+    view.x0 = Math.max(X0MIN(), view.x0 + d / view.pps);
+  } else {
+    view.top = Math.max(MINP + 12, Math.min(MAXP, view.top - Math.sign(e.deltaY) * 2));
+  }
+  draw();
+}, { passive: false });
+
+// ======================================================================
+// keyboard
+// ======================================================================
+// a clicked button, checkbox, dropdown or slider hands the keyboard back, so Space plays
+// and Ctrl+A selects notes (keyboard users who Tab to a control keep it)
+document.addEventListener("click", e => { if (e.detail && e.target.closest("button, input[type=checkbox], label.chk, summary")) e.target.closest("button, input, label, summary").blur(); });
+document.addEventListener("change", e => { if (e.target.matches("select, input[type=checkbox], input[type=range]")) e.target.blur(); });
+
+// click a slider's number to type an exact value (Enter to set, Esc to cancel)
+document.addEventListener("click", e => {
+  const v = e.target.closest(".row .val");
+  const r = v?.parentElement.querySelector("input[type=range]");
+  if (!v || !r || !v.textContent || v.querySelector("input")) return;
+  const pct = v.textContent.trim().endsWith("%"), shown = v.textContent;
+  const ed = document.createElement("input");
+  ed.className = "valedit"; ed.type = "text"; ed.inputMode = "decimal";
+  ed.value = pct ? String(Math.round(+r.value * 100)) : (v.textContent === "auto" ? "0" : String(+r.value));
+  v.textContent = ""; v.appendChild(ed); ed.focus(); ed.select();
+  let done = false;
+  const finish = ok => {
+    if (done) return; done = true;
+    const n = parseFloat(ed.value.replace(",", "."));
+    ed.remove(); v.textContent = shown;
+    if (!ok || !isFinite(n)) return;
+    const val = Math.min(+r.max, Math.max(+r.min, pct ? n / 100 : n));
+    r.value = val;
+    r.dispatchEvent(new Event("input", { bubbles: true }));
+    r.dispatchEvent(new Event("change", { bubbles: true }));
+    if (+r.value !== val) {  // the slider rounds to its step; keep the exact number typed
+      r.step = "any"; r.value = val; r.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  };
+  ed.onkeydown = k => { if (k.key === "Enter") finish(true); else if (k.key === "Escape") finish(false); k.stopPropagation(); };
+  ed.onblur = () => finish(true);
+});
+
+window.addEventListener("keydown", e => {
+  if (e.target.matches("input:not([type=range]):not([type=checkbox]):not([type=radio]), select, textarea, [contenteditable]")) return;
+  const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if (k === " " || (mod && k === "a")) e.target.blur?.();
+  const selected = S.notes.filter(n => sel.has(n.id));
+  if (k === " ") { e.preventDefault(); togglePlay(); }
+  else if (k === "home") { seek(0); }
+  else if ((k === "delete" || k === "backspace") && focusArea === "audio" && audioSel) {
+    e.preventDefault(); editAudio("silence", 0);
+  }
+  else if (k === "escape") { audioSel = null; sel.clear(); updateAudioUI(); updateSelUI(); draw(); }
+  else if (k === "delete" || k === "backspace") {
+    if (selected.length) { pushUndo(); S.notes = S.notes.filter(n => !sel.has(n.id)); sel.clear(); changed(); }
+  }
+  else if (mod && k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
+  else if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); redo(); }
+  else if (mod && k === "a") { e.preventDefault(); sel = new Set(S.notes.filter(n => editable(n) && visible(n)).map(n => n.id)); updateSelUI(); draw(); }
+  else if (mod && k === "c") { clipboard = selected.map(n => ({ ...n })); status(`Copied ${clipboard.length} notes`); }
+  else if (mod && k === "v" && clipboard.length) {
+    e.preventDefault(); pushUndo();
+    const base = Math.min(...clipboard.map(n => n.start)), at = snapRound(playhead);
+    const made = clipboard.map(n => ({ ...n, id: nextId++, start: n.start - base + at, ch: lockOthers() ? drawCh : n.ch }));
+    S.notes.push(...made); sel = new Set(made.map(n => n.id)); changed();
+  }
+  else if (mod && k === "d" && selected.length) {
+    e.preventDefault(); pushUndo();
+    const a = Math.min(...selected.map(n => n.start)), b = Math.max(...selected.map(n => n.start + n.dur));
+    const g = gridSec(), span = g ? Math.ceil((b - a) / g - 1e-6) * g : b - a;
+    const made = selected.map(n => ({ ...n, id: nextId++, start: n.start + span }));
+    S.notes.push(...made); sel = new Set(made.map(n => n.id)); changed();
+  }
+  else if ((k === "arrowup" || k === "arrowdown") && selected.length) {
+    e.preventDefault(); pushUndo();
+    const d = (k === "arrowup" ? 1 : -1) * (e.shiftKey ? 12 : 1);
+    selected.forEach(n => n.pitch = Math.max(0, Math.min(127, n.pitch + d)));
+    if (selected.length === 1) audition(selected[0].pitch);
+    changed();
+  }
+  else if ((k === "arrowleft" || k === "arrowright") && selected.length) {
+    e.preventDefault(); pushUndo();
+    const d = (k === "arrowright" ? 1 : -1) * (gridSec() || 0.05);
+    const minS = Math.min(...selected.map(n => n.start));
+    const dd = Math.max(d, -minS);
+    selected.forEach(n => n.start += dd); changed();
+  }
+  else if (!mod && /^[1-8]$/.test(k)) { setDrawCh(+k); }
+  else if (!mod && k === "f") { fitToVocal(); }
+  else if (!mod && k === "s") { splitAtConsonants(); }
+  else if (!mod && (k === "=" || k === "+" || k === "-" || k === "_") && sel.size) {
+    e.preventDefault();
+    const d = (k === "-" || k === "_") ? -1 : 1;
+    setNoteGain(g => g + d);
+    const s = S.notes.filter(n => sel.has(n.id)), gs = [...new Set(s.map(n => n.gain_db || 0))];
+    status(`Note level ${gs.length === 1 ? (gs[0] > 0 ? "+" : "") + gs[0] + " dB" : "changed by " + (d > 0 ? "+1" : "-1") + " dB"} on ${s.length} note${s.length > 1 ? "s" : ""}`);
+  }
+});
+
+// ======================================================================
+// audio engine
+// ======================================================================
+let actx = null;
+function ac() { if (!actx) actx = new AudioContext(); if (actx.state === "suspended") actx.resume(); return actx; }
+
+function synthVoice(c, dest, pitch, vel, t0, t1, ch) {
+  const f = 440 * Math.pow(2, (pitch - 69) / 12);
+  const g = c.createGain(), lp = c.createBiquadFilter(), pan = c.createStereoPanner();
+  lp.type = "lowpass"; lp.frequency.value = 1400 + vel * 8; lp.Q.value = 0.7;
+  pan.pan.value = [-0.3, 0.3, -0.15, 0.15, -0.45, 0.45, 0, 0][(ch - 1) % NTRACKS];
+  const peak = 0.07 * (vel / 127);
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(peak, t0 + 0.02);
+  g.gain.setValueAtTime(peak, Math.max(t0 + 0.02, t1));
+  g.gain.linearRampToValueAtTime(0, Math.max(t0 + 0.02, t1) + 0.08);
+  const oscs = [-6, 6].map(det => { const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.detune.value = det; o.connect(lp); o.start(t0); o.stop(Math.max(t0 + 0.02, t1) + 0.1); return o; });
+  lp.connect(g); g.connect(pan); pan.connect(dest);
+  return oscs;
+}
+function audition(p) {
+  if (playing || recording) return;
+  const c = ac(), t = c.currentTime + 0.01;
+  synthVoice(c, c.destination, p, 90, t, t + 0.35, drawCh);
+}
+function click(c, t, accent) {
+  const o = c.createOscillator(), g = c.createGain();
+  o.frequency.value = accent ? 1500 : 1000;
+  g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+  o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.06);
+  return o;
+}
+function scheduleChords(c, t0, from) {
+  const nodes = [];
+  for (const n of S.notes) {
+    const end = n.start + n.dur;
+    if (end <= from || !audible(n)) continue;
+    nodes.push(...synthVoice(c, c.destination, n.pitch, n.vel, t0 + Math.max(0, n.start - from), t0 + end - from, n.ch));
+  }
+  return nodes;
+}
+function playBuffer(c, buf, t0, from, gain = 1) {
+  if (!buf || from >= buf.duration) return null;
+  const s = c.createBufferSource(), g = c.createGain();
+  s.buffer = buf; g.gain.value = gain; s.connect(g); g.connect(c.destination);
+  s.start(t0, from);
+  return s;
+}
+
+let playing = null;
+function songEnd() {
+  return Math.max(vocalBuf?.duration || 0, renderBuf?.duration || 0,
+                  ...S.notes.map(n => n.start + n.dur), 0) + 0.3;
+}
+function play() {
+  if (playing || recording) return;
+  const c = ac(), t0 = c.currentTime + 0.06, from = playhead;
+  const nodes = [];
+  if ($("hearVocal").checked) nodes.push(playBuffer(c, vocalBuf, t0, from));
+  if ($("hearRender").checked) nodes.push(playBuffer(c, renderBuf, t0, from));
+  if ($("hearChords").checked) nodes.push(...scheduleChords(c, t0, from));
+  playing = { nodes: nodes.filter(Boolean), t0, from };
+  $("playBtn").textContent = "■ Stop"; $("playBtn").classList.add("on");
+  const end = songEnd();
+  const tick = () => {
+    if (!playing) return;
+    playhead = playing.from + Math.max(0, c.currentTime - playing.t0);
+    follow();
+    if (playhead >= end) { stopAll(); return; }
+    draw(); requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function stopAll() {
+  if (playing) {
+    playing.nodes.forEach(n => { try { n.stop(); } catch {} });
+    playhead = playing.from; playing = null;
+  }
+  $("playBtn").textContent = "▶ Play"; $("playBtn").classList.remove("on");
+  draw();
+}
+function seek(t) { const was = !!playing; if (was) stopAll(); playhead = t; draw(); if (was) play(); }
+function follow() {
+  const w = W(), x = tx(playhead);
+  if (x > w - 40 || x < KEYW) view.x0 = Math.max(X0MIN(), playhead - 0.1 * (w - KEYW) / view.pps);
+}
+
+// ======================================================================
+// recording
+// ======================================================================
+const WORKLET = `
+class Rec extends AudioWorkletProcessor {
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0];
+    if (ch) this.port.postMessage({ frame: currentFrame, data: ch.slice(0) });
+    return true;
+  }
+}
+registerProcessor("rec", Rec);`;
+let recording = null, workletLoaded = false;
+
+async function startRecord() {
+  if (recording) return;
+  stopAll();
+  const c = ac();
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: {
+      echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+  } catch (e) { status("Microphone not available: " + e.message, true); return; }
+  if (!workletLoaded) {
+    await c.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+    workletLoaded = true;
+  }
+  const src = c.createMediaStreamSource(stream);
+  const node = new AudioWorkletNode(c, "rec");
+  const mute = c.createGain(); mute.gain.value = 0;
+  src.connect(node); node.connect(mute); mute.connect(c.destination);
+  const chunks = [];
+  let peak = 0;
+  node.port.onmessage = e => {
+    chunks.push(e.data);
+    for (const v of e.data.data) { const a = Math.abs(v); if (a > peak) peak = a; }
+  };
+  const punch = $("recMode").value === "punch" && !!vocalBuf;
+  const from = punch ? playhead : 0;               // song position where the take starts
+  const b = beatSec(), li = $("leadIn").value;
+  const countIn = (li === "count" || li === "both") ? 4 * b : 0;
+  const preroll = (li === "preroll" || li === "both") ? Math.min(2, from) : 0;
+  const t0 = c.currentTime + 0.15 + countIn + preroll;   // context time of song position `from`
+  const nodes = [];
+  // count-in clicks come first, then the pre-roll, then recording starts at t0
+  for (let i = 0; i < 4 && countIn; i++) nodes.push(click(c, t0 - preroll - countIn + i * b, i === 0));
+  if (preroll && vocalBuf) {
+    // existing vocal plays up to the punch point, then fades out (you're replacing it)
+    const s = c.createBufferSource(), g = c.createGain();
+    s.buffer = vocalBuf; s.connect(g); g.connect(c.destination);
+    g.gain.setValueAtTime(1, t0 - 0.03); g.gain.linearRampToValueAtTime(0, t0);
+    s.start(t0 - preroll, from - preroll); s.stop(t0 + 0.05);
+    nodes.push(s);
+  }
+  if ($("recChords").checked) nodes.push(...scheduleChords(c, t0 - preroll, from - preroll));
+  if ($("recClick").checked) {
+    const end = Math.max(...S.notes.map(n => n.start + n.dur), from + 60) + 8;
+    for (let k = Math.ceil((from - preroll) / b - 1e-6); k * b < end; k++)
+      nodes.push(click(c, t0 + (k * b - from), k % 4 === 0));
+  }
+  const autoLat = ((c.outputLatency || 0) + (c.baseLatency || 0)) * 1000 + 10;
+  const lat = S.latency_ms != null && S.latency_ms !== "" ? +S.latency_ms : autoLat;
+  recording = { stream, src, node, mute, chunks, nodes, t0, lat, sr: c.sampleRate, from, punch };
+  playhead = from;
+  if (tx(from) < KEYW || tx(from) > W() - 60) view.x0 = Math.max(X0MIN(), from - 2);
+  $("recBtn").classList.add("armed"); $("recBtn").textContent = "■ Stop rec";
+  status(countIn ? "Count-in…" : preroll ? "Pre-roll…" : "Recording…");
+  const tick = () => {
+    if (!recording) return;
+    const pos = c.currentTime - t0;
+    if (pos >= 0) status(`Recording${punch ? ` from ${from.toFixed(2)} s` : ""}… ${pos.toFixed(1)} s (latency comp ${lat.toFixed(0)} ms)`);
+    else if (-pos <= preroll) status("Pre-roll…");
+    playhead = Math.max(from - preroll, from + pos); follow();
+    $("meter").firstElementChild.style.width = Math.min(100, peak * 100) + "%";
+    peak *= 0.85;
+    draw(); requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+async function stopRecord() {
+  if (!recording) return;
+  const r = recording; recording = null;
+  r.nodes.forEach(n => { try { n.stop(); } catch {} });
+  r.src.disconnect(); r.node.disconnect(); r.mute.disconnect();
+  r.stream.getTracks().forEach(t => t.stop());
+  $("meter").firstElementChild.style.width = "0";
+  $("recBtn").classList.remove("armed"); $("recBtn").textContent = "● Rec";
+  playhead = r.from;
+  // assemble samples from the take's start (+ latency) onward
+  const startFrame = Math.round((r.t0 + r.lat / 1000) * r.sr);
+  let total = 0;
+  for (const ch of r.chunks) total += ch.data.length;
+  const out = new Float32Array(total);
+  let n = 0;
+  for (const ch of r.chunks) {
+    const a = ch.frame, d = ch.data;
+    const skip = Math.max(0, startFrame - a);
+    if (skip >= d.length) continue;
+    out.set(skip ? d.subarray(skip) : d, n); n += d.length - skip;
+  }
+  if (n < r.sr * 0.3) { status("Take too short — nothing saved.", true); draw(); return; }
+  const secs = n / r.sr;
+  await uploadVocal(encodeWav(out.subarray(0, n), r.sr),
+    r.punch ? `Punched in ${secs.toFixed(1)} s at ${r.from.toFixed(2)}–${(r.from + secs).toFixed(2)} s (↶ Undo last take to revert)`
+            : `Saved take (${secs.toFixed(1)} s)`,
+    r.punch ? r.from : null);
+}
+
+function encodeWav(samples, sr) {
+  const buf = new ArrayBuffer(44 + samples.length * 4), dv = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); dv.setUint32(4, 36 + samples.length * 4, true); w(8, "WAVE");
+  w(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 3, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, sr, true); dv.setUint32(28, sr * 4, true); dv.setUint16(32, 4, true); dv.setUint16(34, 32, true);
+  w(36, "data"); dv.setUint32(40, samples.length * 4, true);
+  new Float32Array(buf, 44).set(samples);
+  return buf;
+}
+
+async function uploadVocal(wavBuf, msg, at = null) {
+  status("Saving vocal…");
+  try {
+    await api("/api/vocal?" + P() + (at != null ? `&at=${at.toFixed(4)}` : ""), { method: "POST", body: wavBuf });
+    renderBuf = null; $("hearRender").checked = false; $("hearVocal").checked = true;
+    await loadVocal(at != null);
+    status(msg);
+    if (at == null) autoFillLead();
+  } catch (e) { status("Saving the vocal failed: " + e.message, true); }
+}
+// ---- audio editing (select / move / copy / silence in the waveform strip) ----
+function updateAudioUI() {
+  const has = !!audioSel;
+  $("audioBtns").style.display = has ? "" : "none";
+  $("audioInfo").textContent = has
+    ? `Selected ${audioSel.a.toFixed(2)}–${audioSel.b.toFixed(2)} s (${(audioSel.b - audioSel.a).toFixed(2)} s)`
+    : "Drag across the waveform strip to select audio.";
+}
+async function editAudio(op, delta) {
+  if (!audioSel || audioBusy || recording) return;
+  const { a, b } = audioSel, to = a + delta;
+  audioBusy = true; stopAll();
+  status(op === "silence" ? "Silencing…" : op === "copy" ? "Copying audio…" : "Moving audio…");
+  try {
+    await api("/api/vocal_edit?" + P(), { method: "POST",
+      body: JSON.stringify({ op, start: a, end: b, to }) });
+    let moved = 0;
+    if ($("moveNotes").checked && op !== "silence") {
+      const inside = S.notes.filter(n => n.start >= a - 0.02 && n.start + n.dur <= b + 0.02);
+      if (inside.length) {
+        pushUndo();
+        if (op === "move") inside.forEach(n => n.start += delta);
+        else S.notes.push(...inside.map(n => ({ ...n, id: nextId++, start: n.start + delta })));
+        moved = inside.length; changed();
+      }
+    }
+    renderBuf = null; $("hearRender").checked = false; $("hearVocal").checked = true;
+    await loadVocal(true);
+    if (op !== "silence") audioSel = { a: to, b: to + (b - a) };
+    updateAudioUI(); draw();
+    const what = op === "silence" ? `Silenced ${a.toFixed(2)}–${b.toFixed(2)} s`
+      : `${op === "copy" ? "Copied" : "Moved"} ${(b - a).toFixed(2)} s of audio ${delta > 0 ? "later" : "earlier"} by ${Math.abs(delta).toFixed(2)} s`
+        + (moved ? `, with ${moved} note${moved > 1 ? "s" : ""}` : "");
+    status(what + ". ↶ Undo last audio change reverts the audio" + (moved ? ", Ctrl+Z the notes" : "") + ".");
+  } catch (e) { status("Audio edit failed: " + e.message, true); }
+  audioBusy = false;
+}
+$("audioSilence").onclick = () => editAudio("silence", 0);
+$("audioClear").onclick = () => { audioSel = null; updateAudioUI(); draw(); };
+$("audioToPlayhead").onclick = () => { if (audioSel) editAudio("move", playhead - audioSel.a); };
+$("moveNotes").checked = localStorage.getItem("harmonizer.moveNotes") !== "0";
+$("moveNotes").onchange = e => localStorage.setItem("harmonizer.moveNotes", e.target.checked ? "1" : "0");
+
+$("undoTake").onclick = async () => {
+  if (recording) return;
+  if (!confirm("Restore the vocal to how it was before the last take/import?")) return;
+  stopAll();
+  try {
+    const r = await api("/api/vocal_undo?" + P(), { method: "POST" });
+    renderBuf = null; $("hearRender").checked = false; $("hearVocal").checked = true;
+    await loadVocal(true);
+    status(`Restored the previous vocal (${r.remaining} older version${r.remaining === 1 ? "" : "s"} left to undo)`);
+  } catch (e) { status(e.message, true); }
+};
+
+// ======================================================================
+// settings panel
+// ======================================================================
+const SCHEMA = {
+  harmony: [
+    ["gain_db", "Level (dB)", -30, 6, 0.5],
+    ["velocity_sensitivity", "Velocity → level", 0, 1, 0.05],
+    ["attack_ms", "Attack (ms)", 0, 300, 5],
+    ["release_ms", "Release (ms)", 0, 1000, 10],
+    ["choke_tails", "Cut tails at next note", "bool"],
+    ["glide_ms", "Glide in (ms)", 0, 300, 5],
+    ["keep_vibrato", "Keep vibrato", 0, 1, 0.05],
+    ["consonants", "Consonants", 0, 1, 0.05],
+    ["breathiness", "Buzz ↔ breath", 0, 1.5, 0.05],
+    ["buzz_cutoff_hz", "Buzz cutoff (Hz)", 0, 8000, 100],
+    ["pitch_life_cents", "Pitch life (¢)", 0, 12, 0.5],
+    ["quiet_filter_db", "Ignore quiet (dB)", -60, 0, 1],
+    ["formant_shift_semitones", "Vowel size (st)", -6, 6, 0.25],
+    ["formant_follow", "Formant follow", 0, 1, 0.05],
+    ["doubles", "Voices per note", 1, 4, 1],
+    ["detune_cents", "Detune (cents)", 0, 30, 1],
+    ["timing_spread_ms", "Timing spread (ms)", 0, 50, 1],
+    ["stereo_width", "Stereo width", 0, 1, 0.05],
+    ["pan_mode", "Pan", ["pitch", "alternate", "center", "left", "right"]],
+    ["brightness_db_oct", "Brightness", -6, 6, 0.25],
+    ["vibrato_depth_cents", "Own vibrato (¢)", 0, 60, 1],
+    ["vibrato_rate_hz", "Vibrato rate (Hz)", 3, 8, 0.1],
+    ["drift_cents", "Drift (¢)", 0, 25, 1],
+  ],
+  lead: [
+    ["mode", "Lead", ["dry", "snap", "midi", "off"]],
+    ["gain_db", "Level (dB)", -30, 12, 0.5],
+    ["pan", "Pan", -1, 1, 0.05],
+    ["tune_amount", "Tune amount", 0, 1, 0.05],
+    ["retune_ms", "Retune speed (ms)", 0, 300, 5],
+    ["keep_vibrato", "Keep vibrato", 0, 1, 0.05],
+    ["breathiness", "Buzz ↔ breath", 0, 1.5, 0.05],
+    ["buzz_cutoff_hz", "Buzz cutoff (Hz)", 0, 8000, 100],
+    ["pitch_life_cents", "Pitch life (¢)", 0, 12, 0.5],
+    ["quiet_filter_db", "Ignore quiet (dB)", -60, 0, 1],
+    ["formant_shift_semitones", "Vowel size (st)", -6, 6, 0.25],
+  ],
+};
+const HINTS = {
+  harmony: "Applies to every harmony note.",
+  lead: "dry = your recording as-is · snap = tuned to nearest sounding chord note · midi = tuned to the notes on the lead channel (dashed outline) · off = harmonies only. Tuning settings apply to snap/midi.",
+  ch: "Overrides for this channel only (highlighted = overridden; × to clear).",
+};
+function eff(section, key) {
+  const v = S.settings[section]?.[key];
+  return v !== undefined ? v : defaults?.[section]?.[key];
+}
+function getVal(scope, key) {
+  if (scope.startsWith("ch")) { const v = S.settings.channel?.[scope.slice(2)]?.[key]; return v !== undefined ? v : eff("harmony", key); }
+  return eff(scope, key);
+}
+function isOverridden(scope, key) {
+  if (scope.startsWith("ch")) return S.settings.channel?.[scope.slice(2)]?.[key] !== undefined;
+  return S.settings[scope]?.[key] !== undefined;
+}
+function setVal(scope, key, v) {
+  pushSettingsUndo(scope + "." + key);
+  if (scope.startsWith("ch")) {
+    S.settings.channel ??= {}; (S.settings.channel[scope.slice(2)] ??= {})[key] = v;
+  } else { (S.settings[scope] ??= {})[key] = v; }
+  scheduleSave();
+}
+function clearVal(scope, key) {
+  pushUndo();
+  if (scope.startsWith("ch")) { delete S.settings.channel?.[scope.slice(2)]?.[key]; }
+  else delete S.settings[scope]?.[key];
+  scheduleSave(); buildSettings(); buildTrackVoice(); buildReverb();
+}
+const fmt = v => typeof v === "number" ? (Math.abs(v) >= 10 || Number.isInteger(v) ? String(Math.round(v * 10) / 10) : v.toFixed(2)) : v;
+
+// sliders for one track's own character (writes S.settings.channel[ch])
+const TRACK_SCHEMA = [
+  ["gain_db", "Level (dB)", -30, 6, 0.5],
+  ["pan", "Pan (L ↔ R)", -1, 1, 0.05],
+  ["detune_offset_cents", "Detune (¢)", -30, 30, 1],
+  ["timing_offset_ms", "Timing (ms, + late)", -40, 60, 1],
+  ["formant_shift_semitones", "Vowel size (st)", -4, 4, 0.25],
+  ["brightness_db_oct", "Brightness", -6, 6, 0.25],
+  ["breathiness", "Buzz ↔ breath", 0, 1.5, 0.05],
+  ["buzz_cutoff_hz", "Buzz cutoff (Hz)", 0, 8000, 100],
+  ["pitch_life_cents", "Pitch life (¢)", 0, 12, 0.5],
+  ["quiet_filter_db", "Ignore quiet (dB)", -60, 0, 1],
+  ["vibrato_depth_cents", "Own vibrato (¢)", 0, 60, 1],
+  ["vibrato_rate_hz", "Vibrato rate (Hz)", 3, 8, 0.1],
+  ["drift_cents", "Drift (¢)", 0, 25, 1],
+  ["doubles", "Voices per note", 1, 4, 1],
+  ["detune_cents", "Stack spread (¢)", 0, 30, 1],
+  ["formant_follow", "Formant follow", 0, 1, 0.05],
+];
+function buildTrackVoice() {
+  if (!defaults) return;
+  const t = trk(drawCh);
+  $("tvTitle").innerHTML = `Track voice: <span style="color:${CH_COLORS[drawCh - 1]}">${esc(t.name)}</span>`;
+  renderRows($("trackVoice"), "ch" + drawCh, TRACK_SCHEMA);
+}
+const TIPS = {
+  gain_db: "How loud this is in the mix, in dB.",
+  velocity_sensitivity: "How much a note's velocity changes its level. 0 = every note the same.",
+  attack_ms: "How quickly each note fades in. Short = crisp; long = soft swells.",
+  release_ms: "How long each note rings after it ends.",
+  choke_tails: "Stop a note's tail as soon as the next note on the same track starts, so notes don't smear.",
+  glide_ms: "Slide into each note from the pitch you sang. 0 = jump straight to it.",
+  keep_vibrato: "How much of your own vibrato the voice keeps. 0 = steady, 1 = all of it.",
+  consonants: "How much of your consonants and breaths the harmonies copy. Your lead already has them, so keep this low.",
+  breathiness: "Left = buzzy and synthetic, 1 = as breathy as your own voice, right = airier.",
+  buzz_cutoff_hz: "Overtones above this turn to breath instead of buzz. Softens a harsh, buzzy top end. Off at 0.",
+  pitch_life_cents: "A tiny, fast pitch wobble so held notes sound sung, not machine-steady.",
+  quiet_filter_db: "Sounds this far below your singing (breaths, room noise) aren't turned into notes. Try −35. Off at 0.",
+  formant_shift_semitones: "Vowel size: lower = bigger, darker voice; higher = smaller, brighter voice.",
+  formant_follow: "0 keeps your real vowels. Higher lets the vowels move with the pitch: chipmunk up high, giant down low.",
+  pan_mode: "Where harmony tracks sit left to right, unless a track has its own Pan. pitch = each track keeps one place, lowest part left, highest right.",
+  pan: "Left to right position.",
+  stereo_width: "How far apart the harmonies spread. 0 = all in the middle.",
+  doubles: "How many voices sing each note. More = thicker, like a section.",
+  detune_cents: "How far stacked voices are spread out of tune with each other (when Voices per note is above 1).",
+  timing_spread_ms: "Random timing differences between voices, like real singers not quite together.",
+  brightness_db_oct: "Tone: higher = brighter, lower = darker.",
+  vibrato_depth_cents: "This voice's own vibrato, added on top.",
+  vibrato_rate_hz: "How fast that vibrato wobbles.",
+  drift_cents: "A slow random pitch wander, like a slightly imperfect singer.",
+  detune_offset_cents: "Sing this voice slightly sharp (+) or flat (−), so it sounds like a separate singer.",
+  timing_offset_ms: "Sing this voice slightly late (+) or early (−).",
+  mode: "dry = your recording as it is · snap = tuned to the nearest chord note · midi = tuned to the Lead track's notes · off = harmonies only",
+  tune_amount: "How strongly the lead is tuned. 1 = fully.",
+  retune_ms: "How fast the lead moves to the right pitch. Short = hard tuning; long = natural.",
+  mix: "How much room you hear.",
+  decay_s: "How long the room rings: small room to big hall.",
+  predelay_ms: "A short gap before the room answers, which keeps the words clear.",
+  harmony_send: "How much of the harmonies goes into the room.",
+  lead_send: "How much of the lead goes into the room.",
+  tone: "Dark or bright reverb.",
+  duck: "Lower the reverb while you sing and let it bloom in the gaps.",
+  low_cut_hz: "Remove rumble below this. Off at 0.",
+  warmth_db: "Body around 250 Hz.",
+  mud_db: "Boxiness around 500 Hz. Negative cleans it up.",
+  presence_db: "Bite around 3 kHz.",
+  air_db: "Shimmer above 9 kHz.",
+  deess: "Tame stacked 's' and 'sh' sounds. 0 = off.",
+  compress: "0 = natural dynamics, 1 = very even, held-out chords.",
+  gate_db: "Silence anything this far below the loudest part. Off at 0.",
+};
+const OFF_AT_ZERO = new Set(["buzz_cutoff_hz", "quiet_filter_db", "low_cut_hz", "gate_db"]);
+function renderRows(box, scope, schema) {
+  box.innerHTML = "";
+  const perTrack = scope.startsWith("ch");
+  for (const [key, label, a, b, step] of schema) {
+    const row = document.createElement("div");
+    const changedFromDefault = () => !perTrack && isOverridden(scope, key) && S.settings[scope][key] !== defaults?.[scope]?.[key];
+    row.className = "row" + (perTrack && isOverridden(scope, key) ? " ovr" : "") + (changedFromDefault() ? " chg" : "");
+    const val = getVal(scope, key);
+    if (a === "bool") {
+      row.innerHTML = `<label title="${TIPS[key] || label}">${label}</label><input type="checkbox" style="justify-self:start"><span></span><span class="clr" title="Reset">×</span>`;
+      const c = row.querySelector("input"); c.checked = !!val;
+      c.onchange = () => { setVal(scope, key, c.checked); row.classList.toggle("ovr", perTrack); };
+    } else if (Array.isArray(a)) {
+      row.innerHTML = `<label title="${TIPS[key] || label}">${label}</label><select>${a.map(o => `<option>${o}</option>`).join("")}</select><span></span><span class="clr" title="Reset">×</span>`;
+      const s = row.querySelector("select"); s.value = val;
+      s.onchange = () => { setVal(scope, key, s.value); row.classList.toggle("ovr", perTrack); if (scope === "lead") buildTracks(); };
+    } else {
+      row.innerHTML = `<label title="${TIPS[key] || label}">${label}</label><input type="range" min="${a}" max="${b}" step="${step}"><span class="val"></span><span class="clr" title="Reset">×</span>`;
+      const r = row.querySelector("input"), v = row.querySelector(".val");
+      const auto = val == null;                       // e.g. pan not set = follows the Pan mode
+      const show = x => OFF_AT_ZERO.has(key) && x === 0 ? "off" : fmt(x);
+      r.value = auto ? 0 : val; v.textContent = auto ? "auto" : show(+val);
+      r.oninput = () => { v.textContent = show(+r.value); setVal(scope, key, +r.value); row.classList.toggle("ovr", perTrack); row.classList.toggle("chg", changedFromDefault()); };
+      r.ondblclick = () => clearVal(scope, key);
+      r.title = (TIPS[key] ? TIPS[key] + "\n\n" : "") + "Drag, or click the number to type a value. Double-click or × resets it.";
+    }
+    row.querySelector(".clr").onclick = () => clearVal(scope, key);
+    row.querySelector(".clr").title = "Reset to " + (perTrack ? "the shared setting" : "the default");
+    box.appendChild(row);
+  }
+}
+function buildSettings() {
+  if (!defaults) return;
+  buildLeadSel();
+  const scope = $("scopeSel").value || "harmony", box = $("settings");
+  const schema = scope === "lead" ? SCHEMA.lead : SCHEMA.harmony;
+  $("scopeHint").textContent = HINTS[scope] || "";
+  box.innerHTML = "";
+  if (scope === "lead") {
+    const row = document.createElement("div"); row.className = "row";
+    row.innerHTML = `<label title="The lead is tuned to this track's notes (Lead = midi), and the track isn't sung as a harmony. Where it has no note, the lead snaps to the chords.">Lead MIDI ch.</label>
+      <select>${[0, ...S.tracks.map((_, i) => i + 1)].map(c => `<option value="${c}">${c ? esc(trk(c).name) : "none"}</option>`).join("")}</select><span></span><span></span>`;
+    const s = row.querySelector("select"); s.value = eff("midi", "lead_channel");
+    s.onchange = () => {
+      pushUndo();
+      (S.settings.midi ??= {}).lead_channel = +s.value;
+      if (+s.value && eff("lead", "mode") === "snap") (S.settings.lead ??= {}).mode = "midi";   // a Lead track only steers in midi mode
+      scheduleSave(); buildTracks(); draw();
+    };
+    box.appendChild(row);
+    const rest = document.createElement("div"); box.appendChild(rest);
+    renderRows(rest, scope, schema);
+    return;
+  }
+  renderRows(box, scope, schema);
+}
+
+// ---- auto-spread: complementary character for every track with notes ----
+function autoSpread() {
+  const leadCh = eff("midi", "lead_channel");
+  const used = S.tracks.map((_, i) => i + 1)
+    .filter(c => c !== leadCh && S.notes.some(n => n.ch === c));
+  if (!used.length) { status("Add some notes to tracks first", true); return; }
+  const med = arr => { const v = [...arr].sort((x, y) => x - y); return v[v.length >> 1]; };
+  const trackPitch = c => med(S.notes.filter(n => n.ch === c).map(n => n.pitch));
+  const sung = contour ? contour.f0.filter(m => m > 0) : [];
+  const sungMed = sung.length ? med(sung) : 60;
+  // what you sang during a note (median, semitones), or null if not singing
+  const sungDuring = nt => {
+    if (!contour) return null;
+    const fp = contour.fp / 1000, v = [];
+    for (let i = Math.floor(nt.start / fp); i < Math.min(contour.f0.length, Math.ceil((nt.start + nt.dur) / fp)); i++)
+      if (contour.f0[i] > 0) v.push(contour.f0[i]);
+    return v.length > 3 ? med(v) : null;
+  };
+  // a "double" = a track that mostly sings your own melody (e.g. from Copy of melody)
+  const isDouble = c => {
+    const ns = S.notes.filter(n => n.ch === c);
+    const hits = ns.filter(n => { const s = sungDuring(n); return s != null && Math.abs(s - n.pitch) <= 1; }).length;
+    return ns.length >= 2 && hits / ns.length >= 0.5;
+  };
+  const doubles = used.filter(isDouble);
+  const harms = used.filter(c => !doubles.includes(c)).sort((a, b) => trackPitch(a) - trackPitch(b));  // low → high
+  const n = harms.length;
+  // the values below are the widest setting; the Spread slider scales them down
+  const amt = +$("spreadAmt").value;
+  const DET = [-7, 6, -4, 9, -10, 3, -6, 5], LAG = [0, 18, 9, 26, 5, 14, 22, 11];
+  const VRATE = [5.0, 5.6, 4.7, 6.1, 5.3, 4.5, 5.8, 5.1], VDEP = [14, 18, 10, 20, 16, 12, 22, 15];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const r = (v, q = 1) => Math.round(v / q) * q;
+  const lines = [];
+  pushUndo();
+  S.settings.channel ??= {};
+  // doubles: thicken the lead like double-tracking: centred, tight, no change of tone
+  doubles.forEach((c, j) => {
+    const v = {
+      pan: 0, detune_offset_cents: r((j % 2 ? 6 : -5) * amt), timing_offset_ms: r((10 + 6 * j) * amt),
+      vibrato_rate_hz: VRATE[(j + 3) % 8], vibrato_depth_cents: r(6 * amt), drift_cents: r(4 * amt),
+      brightness_db_oct: 0, formant_shift_semitones: 0, formant_follow: 0, breathiness: 1.0,
+    };
+    S.settings.channel[c] = { ...(S.settings.channel[c] || {}), ...v };
+    lines.push(`${trk(c).name}: double of your lead (centred, ${v.detune_offset_cents > 0 ? "+" : ""}${v.detune_offset_cents}¢, ${v.timing_offset_ms} ms)`);
+  });
+  harms.forEach((c, i) => {
+    // lowest voice centred (like a bass part) when there are 3+, the rest alternate L/R, widening upward
+    let pan = 0;
+    if (n === 2) pan = i ? 0.5 : -0.5;
+    else if (n >= 3) {
+      const k = i, side = k % 2 ? 1 : -1;
+      pan = k === 0 ? 0 : side * (0.3 + 0.5 * (k / (n - 1)));
+    }
+    const interval = trackPitch(c) - sungMed;                   // semitones above/below your singing
+    // keep YOUR voice on every track: vowel size (formants) is left alone, since it's what
+    // makes a voice sound like a particular person. Only a light formant follow for
+    // octave-plus parts (stops them sounding thin) and a gentle tone tilt.
+    const v = {
+      pan: r(pan * amt, 0.01),
+      detune_offset_cents: r(DET[i % 8] * amt),
+      timing_offset_ms: r(LAG[i % 8] * amt),
+      vibrato_rate_hz: VRATE[i % 8],
+      vibrato_depth_cents: r(VDEP[i % 8] * amt),
+      drift_cents: r(5 * amt),
+      brightness_db_oct: r(clamp(interval / 10, -1.25, 1.25) * amt, 0.25),
+      formant_shift_semitones: 0,
+      formant_follow: Math.abs(interval) >= 11 ? 0.15 : 0,
+      breathiness: 1.0,
+    };
+    S.settings.channel[c] = { ...(S.settings.channel[c] || {}), ...v };
+    lines.push(`${trk(c).name}: pan ${v.pan > 0 ? "R" : v.pan < 0 ? "L" : "C"}${v.pan ? Math.abs(v.pan) : ""}, ${v.detune_offset_cents > 0 ? "+" : ""}${v.detune_offset_cents}¢`);
+  });
+  scheduleSave(); buildTrackVoice(); draw();
+  status(`Spread ${n} harmony voice${n === 1 ? "" : "s"}${doubles.length ? ` + ${doubles.length} double` : ""} (${lines.join(" · ")}). Render to hear it.`);
+}
+$("autoSpread").onclick = autoSpread;
+$("spreadAmt").value = localStorage.getItem("harmonizer.spreadAmt") || "0.6";
+$("spreadVal").textContent = Math.round($("spreadAmt").value * 100) + "%";
+$("spreadAmt").oninput = e => {
+  $("spreadVal").textContent = Math.round(e.target.value * 100) + "%";
+  localStorage.setItem("harmonizer.spreadAmt", e.target.value);
+};
+
+// ---- reverb -------------------------------------------------------------
+const REVERB_SCHEMA = [
+  ["mix", "Amount", 0, 1, 0.01],
+  ["decay_s", "Size (s)", 0.3, 5, 0.1],
+  ["predelay_ms", "Pre-delay (ms)", 0, 120, 1],
+  ["harmony_send", "Harmonies in room", 0, 1, 0.05],
+  ["lead_send", "Lead in room", 0, 1, 0.05],
+  ["tone", "Tone (dark ↔ bright)", 0, 1, 0.05],
+  ["duck", "Duck while singing", 0, 1, 0.05],
+];
+function buildReverb() {
+  if (!defaults) return;
+  const on = !!eff("reverb", "enabled");
+  $("revOn").checked = on;
+  if (on) renderRows($("revRows"), "reverb", REVERB_SCHEMA); else $("revRows").innerHTML = "";
+  buildMaster();
+}
+// ---- mix bus -------------------------------------------------------------
+const MASTER_SCHEMA = [
+  ["low_cut_hz", "Low cut (Hz)", 0, 300, 5],
+  ["warmth_db", "Warmth 250 Hz (dB)", -12, 12, 0.5],
+  ["mud_db", "Box 500 Hz (dB)", -12, 12, 0.5],
+  ["presence_db", "Presence 3 kHz (dB)", -12, 12, 0.5],
+  ["air_db", "Air 9 kHz+ (dB)", -12, 12, 0.5],
+  ["deess", "De-ess (tame \"s\" sounds)", 0, 1, 0.05],
+  ["compress", "Evenness (compression)", 0, 1, 0.05],
+  ["gate_db", "Gate (dB)", -80, 0, 1],
+];
+function buildMaster() {
+  const on = !!eff("master", "enabled");
+  $("masterOn").checked = on;
+  if (on) renderRows($("masterRows"), "master", MASTER_SCHEMA); else $("masterRows").innerHTML = "";
+}
+$("masterOn").onchange = e => { setVal("master", "enabled", e.target.checked); buildMaster(); };
+$("revOn").onchange = e => { setVal("reverb", "enabled", e.target.checked); buildReverb(); };
+$("resetTrack").onclick = () => {
+  pushUndo();
+  if (S.settings.channel) delete S.settings.channel[drawCh];
+  scheduleSave(); buildTrackVoice();
+  status(`${trk(drawCh).name} now uses the shared harmony settings`);
+};
+
+// Presets live in presets.json (shared with presets.py, which applies them the same way).
+// A preset carries the overall sound: lead, shared harmony, reverb and mix bus sections, each
+// replacing the project's section, plus optional rules for every track's own voice
+// (set / scale / max / drop). Track layout (pan, level, detune per track) stays with the project.
+const PRESET_SECTIONS = ["lead", "harmony", "reverb", "master"];
+let userPresets = {}, builtinNames = [];
+function applyPreset(pr) {
+  if (pr.snapshot) { S.settings = JSON.parse(JSON.stringify(pr.snapshot)); return; }   // exact restore
+  for (const [sec, vals] of Object.entries(pr.sections || {}))
+    if (PRESET_SECTIONS.includes(sec)) S.settings[sec] = JSON.parse(JSON.stringify(vals));
+  // a lead track is part of the song, not the sound: keep the lead following it
+  if (eff("midi", "lead_channel") && S.settings.lead?.mode === "snap") S.settings.lead.mode = "midi";
+  const ops = pr.tracks || {};
+  const shared = { ...(defaults?.harmony || {}), ...(S.settings.harmony || {}) };
+  const round3 = v => Math.round(v * 1000) / 1000;
+  for (const ch of Object.values(S.settings.channel ?? {})) {
+    for (const k of ops.drop || []) delete ch[k];
+    for (const [k, f] of Object.entries(ops.scale || {})) {
+      const v = ch[k] ?? shared[k]; if (typeof v === "number") ch[k] = round3(v * f);
+    }
+    for (const [k, lim] of Object.entries(ops.max || {})) {
+      const v = ch[k] ?? shared[k]; if (typeof v === "number" && v > lim) ch[k] = lim;
+    }
+    Object.assign(ch, JSON.parse(JSON.stringify(ops.set || {})));
+  }
+}
+async function loadPresets() {
+  try {
+    const res = await fetch("/api/presets");
+    if (!res.ok) throw new Error(res.status);
+    const r = await res.json(); userPresets = r.presets || {}; builtinNames = r.builtin || [];
+  } catch {
+    userPresets = {}; builtinNames = [];
+    status("Couldn't load presets. If you just updated the app, close the start.bat window and run it again.", true);
+  }
+  const opt = n => `<option value="user:${esc(n)}" title="${esc(userPresets[n].description || "")}">${esc(n)}</option>`;
+  const all = Object.keys(userPresets), mine = all.filter(n => !builtinNames.includes(n));
+  $("builtinPresets").innerHTML = all.filter(n => builtinNames.includes(n)).map(opt).join("");
+  $("userPresets").innerHTML = mine.map(opt).join("");
+  $("userPresets").hidden = !mine.length;
+}
+async function postPreset(name, preset) {
+  const r = await (await fetch("/api/presets", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                 body: JSON.stringify({ name, settings: preset }) })).json();
+  if (r.error) throw new Error(r.error);
+  await loadPresets();
+}
+$("savePreset").onclick = async () => {
+  const name = prompt("Name this sound. It saves the lead, shared harmony, reverb and mix bus settings; " +
+                      "each track's own voice stays with the project.", "My sound");
+  if (!name?.trim()) return;
+  const n = name.trim();
+  if (userPresets[n] && !confirm(`Replace the preset “${n}”?`)) return;
+  const desc = prompt("Describe it in a few words (optional):", userPresets[n]?.description || "") ?? "";
+  const pr = { description: desc, sections: {} };
+  for (const sec of PRESET_SECTIONS) pr.sections[sec] = JSON.parse(JSON.stringify(S.settings[sec] || {}));
+  try { await postPreset(n, pr); status(`Saved preset “${n}”`); }
+  catch (err) { status("Couldn't save preset: " + err.message); }
+};
+$("delPreset").onclick = async () => {
+  const names = Object.keys(userPresets).filter(n => !builtinNames.includes(n));
+  if (!names.length) { status("You haven't saved any presets yet (the built-in sounds can't be deleted here)"); return; }
+  const name = prompt(`Delete which preset?\n${names.join("\n")}`, names[names.length - 1]);
+  if (!name || !userPresets[name]) return;
+  try { await postPreset(name, null); status(`Deleted preset “${name}”`); }
+  catch (err) { status("Couldn't delete preset: " + err.message); }
+};
+$("presetSel").onchange = e => {
+  const v = e.target.value; e.target.value = "";
+  if (!v) return;
+  // safety net: exactly what you had before (track voices included) is always one click away
+  if (Object.keys(S.settings).length)
+    postPreset("(before last preset)", { description: "Your settings just before the last preset was applied",
+                                         snapshot: JSON.parse(JSON.stringify(S.settings)) }).catch(() => {});
+  let msg;
+  pushUndo();
+  if (v === "reset") { S.settings = { midi: S.settings.midi }; msg = "Settings reset to defaults"; }
+  else {
+    const name = v.slice(5), pr = userPresets[name];
+    if (!pr) return;
+    applyPreset(pr);
+    msg = `Preset “${name}” applied${pr.description ? ": " + pr.description : ""}. Press Render to hear it (Ctrl+Z undoes it).`;
+  }
+  scheduleSave(); buildSettings(); buildTrackVoice(); buildReverb(); draw();
+  status(msg);
+};
+loadPresets();
+$("scopeSel").onchange = buildSettings;
+
+// ======================================================================
+// selection inspector, channels
+// ======================================================================
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---- tracks panel ------------------------------------------------------
+function setDrawCh(c) {
+  drawCh = c;
+  if (lockOthers()) sel = new Set([...sel].filter(id => S.notes.find(n => n.id === id)?.ch === c));
+  document.querySelectorAll(".trk").forEach((r, i) => r.classList.toggle("active", i + 1 === c));
+  $("activeTrack").textContent = "✎ " + trk(c).name;
+  $("activeTrack").style.color = CH_COLORS[c - 1];
+  buildTrackVoice(); updateSelUI(); draw();
+}
+function buildTracks() {
+  const box = $("tracks"); box.innerHTML = "";
+  S.tracks.forEach((t, i) => {
+    const c = i + 1, row = document.createElement("div");
+    const isLead = eff("lead", "mode") === "midi" && eff("midi", "lead_channel") === c;
+    row.className = "trk" + (c === drawCh ? " active" : "") + (t.mute ? " muted" : "") + (isLead ? " lead" : "");
+    row.title = `Click to edit this track (key ${c})` + (isLead ? ". This is the Lead track: your voice is tuned to its notes, and it isn't sung as a harmony." : "");
+    row.innerHTML = `<span class="sw" style="background:${CH_COLORS[i]}"></span>
+      <input type="text" value="${esc(t.name)}" maxlength="24">
+      <span class="cnt"></span>
+      <button class="s${t.solo ? " on" : ""}" title="Solo: hear only soloed tracks (preview + render)">S</button>
+      <button class="m${t.mute ? " on" : ""}" title="Mute: leave out of preview and render">M</button>
+      <button class="h${t.hidden ? " on" : ""}" title="Hide from the piano roll when not editing it">${t.hidden ? "◌" : "●"}</button>`;
+    row.onclick = e => { if (!e.target.closest("button")) setDrawCh(c); };
+    const name = row.querySelector("input");
+    name.onchange = () => { pushUndo(); t.name = name.value.trim() || `Track ${c}`; name.value = t.name; scheduleSave(); buildScopeOptions(); setDrawCh(drawCh); buildSelCh(); };
+    name.onkeydown = e => { if (e.key === "Enter") name.blur(); };
+    const [bs, bm, bh] = row.querySelectorAll("button");
+    bs.onclick = () => { pushUndo(); t.solo = !t.solo; trackChanged(); };
+    bm.onclick = () => { pushUndo(); t.mute = !t.mute; trackChanged(); };
+    bh.onclick = () => { pushUndo(); t.hidden = !t.hidden; trackChanged(); };
+    box.appendChild(row);
+  });
+  updateTrackCounts(); buildScopeOptions(); buildSelCh(); setDrawCh(drawCh);
+}
+function duplicateTrack() {
+  const src = drawCh;
+  const used = c => S.notes.some(n => n.ch === c) || (S.settings.channel?.[c] && Object.keys(S.settings.channel[c]).length);
+  const dst = S.tracks.map((_, i) => i + 1).find(c => c !== src && !used(c));
+  if (!dst) { status("All 8 tracks are in use. Free one first: ✕ Clear notes, then Reset track in Track voice.", true); return; }
+  const notes = S.notes.filter(n => n.ch === src);
+  pushUndo();
+  S.notes.push(...notes.map(n => ({ ...n, id: nextId++, ch: dst })));
+  if (S.settings.channel?.[src]) (S.settings.channel ??= {})[dst] = JSON.parse(JSON.stringify(S.settings.channel[src]));
+  const t = S.tracks[src - 1], d = S.tracks[dst - 1];
+  d.name = (t.name + " copy").slice(0, 24);
+  d.mute = t.mute; d.solo = t.solo; d.hidden = false;
+  drawCh = dst;
+  buildTracks(); changed(); buildTrackVoice();
+  status(`Copied ${t.name} to ${d.name}: ${notes.length} note${notes.length === 1 ? "" : "s"} and its voice settings. ` +
+         `An exact copy only makes it louder; nudge Detune, Timing or Pan in Track voice so it sounds like a second singer.`);
+}
+$("dupTrack").onclick = duplicateTrack;
+$("leadSel").onchange = e => setLead(e.target.value);
+function clearTrack() {
+  const ch = drawCh, k = S.notes.filter(n => n.ch === ch).length, name = trk(ch).name;
+  if (!k) { status(`${name} has no notes.`); return; }
+  pushUndo();
+  S.notes = S.notes.filter(n => n.ch !== ch);
+  sel = new Set([...sel].filter(id => S.notes.some(n => n.id === id)));
+  changed();
+  status(`Cleared ${k} note${k === 1 ? "" : "s"} from ${name}. Ctrl+Z to undo.`);
+}
+$("clearTrack").onclick = clearTrack;
+function trackChanged() { scheduleSave(); buildTracks(); if (playing) { stopAll(); play(); } }
+function updateTrackCounts() {
+  document.querySelectorAll(".trk .cnt").forEach((el, i) => {
+    const k = S.notes.filter(n => n.ch === i + 1).length; el.textContent = k || "";
+  });
+}
+// one control for what the lead does: follow a track's notes (midi + that channel) or a mode
+function buildLeadSel() {
+  const s = $("leadSel"); if (!s || !defaults) return;
+  const ch = eff("midi", "lead_channel"), mode = eff("lead", "mode");
+  s.innerHTML = S.tracks.map((t, i) => `<option value="midi:${i + 1}">follows ${esc(t.name)}</option>`).join("") +
+    `<option value="snap">snaps to the chords</option><option value="dry">as you sang it</option><option value="off">off (harmonies only)</option>`;
+  s.value = mode === "midi" && ch ? `midi:${ch}` : mode;
+}
+function setLead(v) {
+  pushUndo();
+  if (v.startsWith("midi:")) {
+    (S.settings.midi ??= {}).lead_channel = +v.slice(5);
+    (S.settings.lead ??= {}).mode = "midi";
+  } else (S.settings.lead ??= {}).mode = v;
+  scheduleSave(); buildSettings(); buildTracks(); draw();
+}
+function buildScopeOptions() {
+  const s = $("scopeSel"), cur = s.value || "harmony";
+  s.innerHTML = `<option value="harmony">Shared harmony settings (all tracks)</option>` +
+    `<option value="lead">Lead vocal</option>`;
+  s.value = cur; if (!s.value) s.value = "harmony";
+  buildSettings();
+}
+const selCh = $("selCh");
+function buildSelCh() {
+  selCh.querySelectorAll("button").forEach(b => b.remove());
+  S.tracks.forEach((t, i) => {
+    const c = i + 1, b = document.createElement("button");
+    b.className = "chbtn"; b.textContent = c; b.style.color = CH_COLORS[i]; b.title = `Move to ${t.name}`;
+    b.onclick = () => {
+      pushUndo(); S.notes.forEach(n => { if (sel.has(n.id)) n.ch = c; });
+      if (lockOthers()) setDrawCh(c);   // follow the notes so they stay selected
+      changed();
+    };
+    selCh.appendChild(b);
+  });
+}
+$("lockOthers").checked = localStorage.getItem("harmonizer.lockOthers") !== "0";
+$("lockOthers").onchange = e => { localStorage.setItem("harmonizer.lockOthers", e.target.checked ? "1" : "0"); setDrawCh(drawCh); };
+function updateSelUI() {
+  const s = S.notes.filter(n => sel.has(n.id));
+  $("selInfo").textContent = s.length ? `${s.length} note${s.length > 1 ? "s" : ""}: ${[...new Set(s.map(n => noteName(n.pitch)))].slice(0, 8).join(" ")}` : "Nothing selected";
+  $("velRow").style.display = s.length ? "" : "none";
+  $("gainRow").style.display = s.length ? "" : "none";
+  selCh.style.display = s.length ? "" : "none";
+  $("fitBtn").style.display = s.length && bounds.length ? "" : "none";
+  if (s.length) {
+    const v = Math.round(s.reduce((a, n) => a + n.vel, 0) / s.length); $("velSlider").value = v; $("velVal").textContent = v;
+    const gs = [...new Set(s.map(n => n.gain_db || 0))];
+    $("gainSlider").value = gs.length === 1 ? gs[0] : 0;
+    $("gainVal").textContent = gs.length === 1 ? (gs[0] > 0 ? "+" : "") + gs[0] : "mixed";
+  }
+}
+// per-note level (dB) on the selected notes
+function setNoteGain(fn, label) {
+  const s = S.notes.filter(n => sel.has(n.id));
+  if (!s.length) return;
+  pushUndo();
+  s.forEach(n => { n.gain_db = Math.max(-24, Math.min(12, Math.round(fn(n.gain_db || 0) * 2) / 2)); if (!n.gain_db) delete n.gain_db; });
+  changed();
+  if (label) status(label);
+}
+let gainUndo = false;
+$("gainSlider").addEventListener("pointerdown", () => { pushUndo(); gainUndo = true; });
+$("gainSlider").oninput = e => {
+  if (!gainUndo) { pushUndo(); gainUndo = true; }
+  const v = +e.target.value; $("gainVal").textContent = (v > 0 ? "+" : "") + v;
+  S.notes.forEach(n => { if (sel.has(n.id)) { if (v) n.gain_db = v; else delete n.gain_db; } }); draw();
+};
+$("gainSlider").onchange = () => { gainUndo = false; scheduleSave(); };
+$("gainSlider").ondblclick = () => setNoteGain(() => 0);
+$("gainClr").onclick = () => setNoteGain(() => 0);
+let velUndo = false;
+$("velSlider").addEventListener("pointerdown", () => { pushUndo(); velUndo = true; });
+$("velSlider").oninput = e => {
+  if (!velUndo) { pushUndo(); velUndo = true; }
+  const v = +e.target.value; $("velVal").textContent = v;
+  S.notes.forEach(n => { if (sel.has(n.id)) n.vel = v; }); draw();
+};
+$("velSlider").onchange = () => { velUndo = false; scheduleSave(); };
+
+// ======================================================================
+// render
+// ======================================================================
+async function loadRenderAudio(url) {
+  const buf = await api(url);
+  renderBuf = await ac().decodeAudioData(buf);
+}
+let lastRender = null;
+function showRender(r) {
+  const box = $("renderLinks");
+  lastRender = r || null;
+  if (!r) { box.textContent = "None yet"; return; }
+  box.innerHTML = `<a href="${r.mix}" download="${esc(project)}.wav">mix.wav</a>` +
+    r.stems.map(s => `<a href="${s.url}" download="${esc(project)} - ${s.name}.wav">${s.name}</a>`).join("");
+}
+// Play while a render is running = queue it: playback starts when the new render lands
+let rendering = false, playQueued = false;
+function setPlayQueued(q) {
+  playQueued = q;
+  const b = $("playBtn");
+  if (q) { b.textContent = "⏳ Queued"; b.classList.add("on"); b.title = "Plays as soon as the render finishes (click to cancel)"; }
+  else if (!playing) { b.textContent = "▶ Play"; b.classList.remove("on"); b.title = "Play / stop (Space)"; }
+}
+function togglePlay() {
+  if (recording) { stopRecord(); return; }
+  if (rendering && !playing) {
+    setPlayQueued(!playQueued);
+    status(playQueued ? "Rendering… will play as soon as it's done" : "Rendering… (play cancelled)");
+    return;
+  }
+  playing ? stopAll() : play();
+}
+$("renderBtn").onclick = async () => {
+  if (!vocalBuf) { status("Record or import a vocal first.", true); return; }
+  if (rendering) return;
+  const btn = $("renderBtn"); btn.disabled = true; btn.textContent = "Rendering…";
+  if (playing) { stopAll(); setPlayQueued(true); }   // was playing: carry on with the new render
+  rendering = true;
+  status(playQueued ? "Rendering… will play as soon as it's done" : "Rendering…");
+  try {
+    const r = await api("/api/render?" + P(), { method: "POST", body: JSON.stringify({
+      settings: S.settings,
+      notes: S.notes.filter(audible).map(({start, dur, pitch, vel, ch, gain_db}) => ({start, dur, pitch, vel, ch, gain_db: gain_db || 0})) }) });
+    showRender(r);
+    await loadRenderAudio(r.mix);
+    $("hearRender").checked = true; $("hearVocal").checked = false; $("hearChords").checked = false;
+    const last = (r.log || "").trim().split("\n").filter(l => /done in|scaled/.test(l)).join(" · ");
+    status("Rendered. " + last + "  (playing the Mix)");
+    rendering = false;
+    if (playQueued) { setPlayQueued(false); play(); }
+  } catch (e) {
+    rendering = false;
+    if (playQueued) setPlayQueued(false);
+    status("Render failed: " + e.message, true);
+  }
+  btn.disabled = false; btn.textContent = "Render ⟳";
+};
+
+// ======================================================================
+// toolbar wiring
+// ======================================================================
+$("playBtn").onclick = togglePlay;
+$("homeBtn").onclick = () => seek(0);
+$("recBtn").onclick = () => recording ? stopRecord() : startRecord();
+$("bpm").onchange = e => { S.bpm = Math.max(30, Math.min(300, +e.target.value || 90)); e.target.value = S.bpm; draw(); scheduleSave(); };
+$("snap").onchange = e => { S.snap = e.target.value; draw(); scheduleSave(); };
+$("snapVocal").checked = localStorage.getItem("harmonizer.snapVocal") !== "0";
+$("snapVocal").onchange = e => { localStorage.setItem("harmonizer.snapVocal", e.target.checked ? "1" : "0"); draw(); };
+$("fitBtn").onclick = fitToVocal;
+$("autoBtn").onclick = () => autoPopulate();
+$("splitBtn").onclick = splitAtConsonants;
+$("latency").onchange = e => { S.latency_ms = e.target.value === "" ? null : +e.target.value; scheduleSave(); };
+for (const id of ["recMode", "leadIn"]) {
+  const saved = localStorage.getItem("harmonizer." + id);
+  if (saved && [...$(id).options].some(o => o.value === saved)) $(id).value = saved;
+  $(id).onchange = e => localStorage.setItem("harmonizer." + id, e.target.value);
+}
+["hearVocal", "hearChords", "hearRender"].forEach(id => $(id).onchange = () => { if (playing) { stopAll(); play(); } });
+
+$("importWav").onclick = () => $("wavFile").click();
+$("wavFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  status("Decoding " + f.name + "…");
+  try {
+    const ab = await ac().decodeAudioData(await f.arrayBuffer());
+    const mono = new Float32Array(ab.length);
+    for (let c = 0; c < ab.numberOfChannels; c++) { const d = ab.getChannelData(c); for (let i = 0; i < d.length; i++) mono[i] += d[i] / ab.numberOfChannels; }
+    await uploadVocal(encodeWav(mono, ab.sampleRate), `Imported ${f.name}`);
+  } catch (err) { status("Could not read that audio file: " + err.message, true); }
+};
+$("importMid").onclick = () => $("midFile").click();
+$("midFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try {
+    const { notes } = await api("/api/import_midi", { method: "POST", body: await f.arrayBuffer() });
+    pushUndo();
+    S.notes = notes.map(n => ({ ...n, id: nextId++ })); sel.clear(); changed();
+    status(`Imported ${notes.length} notes from ${f.name} (Ctrl+Z to undo)`);
+  } catch (err) { status("MIDI import failed: " + err.message, true); }
+};
+$("exportMid").onclick = async () => {
+  try {
+    const { url } = await api("/api/export_midi?" + P(), { method: "POST",
+      body: JSON.stringify({ bpm: S.bpm, notes: S.notes }) });
+    const a = document.createElement("a"); a.href = url; a.download = `${project}.mid`; a.click();
+    status("Exported MIDI (also saved as chords.mid in the project folder)");
+  } catch (err) { status("Export failed: " + err.message, true); }
+};
+$("projSel").onchange = e => openProject(e.target.value);
+// project names become folder names: keep letters, numbers, spaces, - and _
+const cleanName = n => (n || "").replace(/[^A-Za-z0-9 _-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 64);
+async function askName(question, suggested) {
+  const raw = prompt(question, suggested);
+  if (raw == null) return null;
+  const name = cleanName(raw);
+  if (!name) { status("A project name needs at least one letter or number.", true); return null; }
+  return name;
+}
+$("newProj").onclick = async () => {
+  const name = await askName("Name your new project (a song title works well):", "");
+  if (!name) return;
+  const { projects } = await api("/api/projects");
+  if (projects.includes(name)) { status(`Opened your existing project “${name}”.`); }
+  await loadProjectList(name); await openProject(name);
+};
+async function projectAction(kind) {
+  const label = { rename: "Rename this project to:", copy: "Name the copy:" }[kind];
+  const to = await askName(label, kind === "copy" ? `${project} copy` : project);
+  if (!to || to === project) return;
+  try {
+    await saveNow();
+    const r = await api(`/api/project_${kind}?${P()}&to=${encodeURIComponent(to)}`, { method: "POST" });
+    await loadProjectList(r.name); await openProject(r.name);
+    status(kind === "rename" ? `Renamed to “${r.name}”.` : `Made a copy: you're now working in “${r.name}”.`);
+  } catch (e) { status(e.message, true); }
+}
+$("renameProj").onclick = () => projectAction("rename");
+$("copyProj").onclick = () => projectAction("copy");
+$("openFolder").onclick = async () => {
+  try { await saveNow(); await api("/api/open_folder?" + P(), { method: "POST" }); status("Opened the project folder in File Explorer."); }
+  catch (e) { status(e.message, true); }
+};
+$("deleteProj").onclick = async () => {
+  if (!confirm(`Delete the project “${project}”?\n\nIt's moved to the projects\\.deleted folder, so you can still get it back from there.`)) return;
+  const gone = project;
+  try {
+    clearTimeout(saveTimer); saveTimer = null;
+    await api("/api/project_delete?" + P(), { method: "POST" });
+    const list = (await loadProjectList()).filter(n => n !== gone);
+    await loadProjectList(list[0]); await openProject(list[0] || "untitled");
+    status(`Deleted “${gone}” (it's in projects\\.deleted if you need it back).`);
+  } catch (e) { status(e.message, true); }
+};
+$("exportWav").onclick = () => {
+  if (!lastRender) { status("Nothing to download yet: press Render first.", true); return; }
+  const a = document.createElement("a"); a.href = lastRender.mix; a.download = `${project}.wav`; a.click();
+  status(`Downloaded the mix as “${project}.wav” (the same file is in the project folder, under renders).`);
+};
+$("emptyRec").onclick = () => { $("empty").hidden = true; $("recBtn").click(); };
+$("emptyImport").onclick = () => $("wavFile").click();
+$("aboutBtn").onclick = () => $("about").showModal();
+$("shortcutBtn").onclick = async () => {
+  try { await api("/api/shortcut", { method: "POST" }); status("Added a Vocal Harmonizer shortcut to your desktop. Double-click it to open the app next time."); }
+  catch (e) { status(e.message, true); }
+};
+$("aboutClose").onclick = () => $("about").close();
+
+window.addEventListener("resize", resize);
+new ResizeObserver(() => resize()).observe($("rollwrap"));   // layout changes (header wrap, sidebar) without a window resize
+window.addEventListener("beforeunload", e => { if (saveTimer) { e.preventDefault(); } });
+
+// ======================================================================
+// boot
+// ======================================================================
+(async () => {
+  try {
+    defaults = await api("/api/defaults");
+    const list = await loadProjectList(localStorage.getItem("harmonizer.project"));
+    const want = localStorage.getItem("harmonizer.project");
+    resize();
+    await openProject(list.includes(want) ? want : list[0]);
+    if (!vocalBuf) status("Record a take (● Rec) or import audio (⋯ menu), then click in the grid to draw notes or chords.");
+  } catch (e) { status("Could not reach the server: " + e.message, true); }
+})();
+// ---- layout: remember which sidebar sections are open; close the ⋯ menu after a choice ----
+document.querySelectorAll("details.sec").forEach(d => {
+  const k = "harmonizer.sec." + d.dataset.sec, v = localStorage.getItem(k);
+  if (v !== null) d.open = v === "1";
+  d.addEventListener("toggle", () => localStorage.setItem(k, d.open ? "1" : "0"));
+});
+document.querySelectorAll("details.menu .pop button").forEach(b =>
+  b.addEventListener("click", () => b.closest("details").open = false));
+document.addEventListener("click", e => document.querySelectorAll("details.menu[open]").forEach(d => {
+  if (!d.contains(e.target)) d.open = false; }));
+</script>
+</body>
+</html>

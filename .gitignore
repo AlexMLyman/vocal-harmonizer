@@ -1,0 +1,15 @@
+# Python environment and caches (setup.bat recreates these)
+.venv/
+__pycache__/
+*.pyc
+.cache/
+wheels/
+
+# Your own material: recordings, projects, renders, saved presets
+projects/
+user_presets.json
+listening_tests/
+clips/
+test_input/
+renders/
+*.tmp

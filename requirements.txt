@@ -1,0 +1,7 @@
+# Exact versions this was built and tested with (Python 3.13, Windows 64-bit).
+# All have prebuilt Windows wheels, so no compiler is needed.
+numpy==2.5.5
+scipy==1.18.1
+soundfile==0.14.0
+pyworld==0.3.5
+mido==1.3.3
