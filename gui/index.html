@@ -79,6 +79,9 @@
   #empty h2 { font-size: 17px; margin: 0 0 8px; }
   #empty p { color: var(--dim); margin: 0 0 14px; font-size: 13px; }
   #empty .btns { justify-content: center; }
+  #empty .card { position: relative; }
+  #empty .x { position: absolute; top: 6px; right: 8px; border: 0; background: transparent; color: var(--dim); font-size: 16px; padding: 2px 6px; }
+  #empty .x:hover { color: inherit; }
   #about { background: var(--raised); color: inherit; border: 1px solid var(--line2); border-radius: 10px; padding: 22px 26px;
     max-width: 460px; line-height: 1.55; box-shadow: 0 8px 30px #000a; }
   #about::backdrop { background: #0008; }
@@ -263,10 +266,11 @@
       <div class="btns" style="justify-content:flex-end"><button id="aboutClose" class="primary">Close</button></div>
     </dialog>
     <div id="empty" hidden><div class="card">
+      <button class="x" id="emptyClose" title="Close (Esc)">×</button>
       <h2>Start with your voice</h2>
       <p>Sing the melody once. Every note you draw afterwards becomes your own voice singing that pitch.
       Use headphones when recording, so the guide tones don't get into the mic.</p>
-      <div class="btns"><button id="emptyRec" class="primary">● Record</button><button id="emptyImport">Import a recording…</button></div>
+      <div class="btns"><button id="emptyRec" class="primary">● Record</button><button id="emptyImport">Import a recording…</button><button id="emptyLater">Not now</button></div>
     </div></div><div id="hscroll" title="Drag to scroll the timeline"><div id="hthumb"></div></div></div>
   <aside>
     <details class="sec" data-sec="tracks" open>
@@ -1297,6 +1301,7 @@ window.addEventListener("keydown", e => {
   else if ((k === "delete" || k === "backspace") && focusArea === "audio" && audioSel) {
     e.preventDefault(); editAudio("silence", 0);
   }
+  else if (k === "escape" && !$("empty").hidden) { $("empty").hidden = true; }
   else if (k === "escape") { audioSel = null; sel.clear(); updateAudioUI(); updateSelUI(); draw(); }
   else if (k === "delete" || k === "backspace") {
     if (selected.length) { pushUndo(); S.notes = S.notes.filter(n => !sel.has(n.id)); sel.clear(); changed(); }
@@ -2352,6 +2357,7 @@ $("exportWav").onclick = () => {
 };
 $("emptyRec").onclick = () => { $("empty").hidden = true; $("recBtn").click(); };
 $("emptyImport").onclick = () => $("wavFile").click();
+$("emptyClose").onclick = $("emptyLater").onclick = () => { $("empty").hidden = true; };
 $("aboutBtn").onclick = () => $("about").showModal();
 $("shortcutBtn").onclick = async () => {
   try { await api("/api/shortcut", { method: "POST" }); status("Added a Vocal Harmonizer shortcut to your desktop. Double-click it to open the app next time."); }
