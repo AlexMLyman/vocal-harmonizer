@@ -2,6 +2,8 @@
 
 Turn a take of your voice into a stack of harmonies, the effect behind songs like Imogen Heap's "Hide and Seek" and Bon Iver's "Woods". Draw the chords on a piano roll and every note becomes a copy of *your own voice* singing that pitch, with your words and timing. It runs entirely on your computer.
 
+![The Vocal Harmonizer app: harmony notes drawn on a piano roll above and below the sung melody, with the track list and sound settings on the right](docs/screenshot.jpg)
+
 
 ## Install
 
